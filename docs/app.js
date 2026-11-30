@@ -1,11 +1,6 @@
 (() => {
   'use strict';
-const cfg = window.SML_CONFIG || {};
-console.log('SML CONFIG CHECK:', {
-  url: cfg.SUPABASE_URL,
-  keyExists: !!cfg.SUPABASE_ANON_KEY,
-  supabaseLoaded: !!window.supabase
-});
+  const cfg = window.SML_CONFIG || {};
   const $ = id => document.getElementById(id);
   let sb = null, session = null, accounts = [], entries = [], articles = [], movements = [];
   const ACTIF_LINES = [{"code": "218010", "label": "Equipements sportifs"}, {"code": "512010", "label": "Banque"}, {"code": "530010", "label": "Caisse"}, {"code": "411010001", "label": "adherant ramdani nadjib"}, {"code": "421010", "label": "Salaires entreneur boussahssah"}, {"code": "445010", "label": "Impôts et taxes"}, {"code": "411010002", "label": "adherant darouache rabah"}, {"code": "411010003", "label": "adherant mamech amhamed"}, {"code": "411010004", "label": "adherant bettaher fodil"}, {"code": "411010005", "label": "adherant bettaher fodil 2"}, {"code": "411010006", "label": "adherant saf1"}, {"code": "411010007", "label": "adherant saf2"}, {"code": "411010008", "label": "adherant mouhoub lamine"}, {"code": "411010009", "label": "adherant bouzegza moussa"}, {"code": "411010010", "label": "adherant elamraoui haroun"}, {"code": "411010011", "label": "adherant roumane youcef1"}, {"code": "411010012", "label": "adherant roumane youcef 2"}, {"code": "411010013", "label": "adherant chichiou toufik"}, {"code": "411010014", "label": "adherant bouzegza yacine"}, {"code": "411010015", "label": "adherant sellam kamel"}, {"code": "411010016", "label": "adherant djedi mohamed walid"}, {"code": "411010017", "label": "adherant khalfi mohamed 1"}, {"code": "411010018", "label": "adherant khalfi mohamed 2"}, {"code": "411010019", "label": "adherant damdoum karim"}, {"code": "411010020", "label": "adherant cherifi abd el raouf"}, {"code": "411010021", "label": "adherant ferhat imad"}, {"code": "411010022", "label": "adherant kara zinou"}, {"code": "411010023", "label": "adherant boudjelti mohamed"}, {"code": "411010024", "label": "adherant mirimi baraa"}, {"code": "411010025", "label": "adherant mokadem abd elslam"}, {"code": "411010026", "label": "adherant mekhazni mohamed wassim"}, {"code": "411010027", "label": "adherant rebouh hocine"}, {"code": "411010028", "label": "adherant ouachene hamza"}, {"code": "411010029", "label": "adherant bouzetine mohamed sami"}, {"code": "411010030", "label": "adherant bouzetine mohamed rassim"}, {"code": "411010031", "label": "adherant bousba adel"}, {"code": "411010032", "label": "adherant redjdal omar"}, {"code": "411010033", "label": "adherant bouguerne lotfi"}, {"code": "411010034", "label": "adherant boukrif aamr"}, {"code": "411010035", "label": "adherant boudjerda salim"}, {"code": "411010036", "label": "adherant nemir mohamed iyad"}, {"code": "411010037", "label": "adherant nemir abd moumen anes"}, {"code": "411010038", "label": "adherant belatreche rassim yasser"}, {"code": "411010039", "label": "adherant belatrech nassim"}, {"code": "411010040", "label": "adherant fredj abd el rahman"}, {"code": "411010041", "label": "adherant boukabous ahmed yassine"}, {"code": "411010042", "label": "adherant oukil abd el ouadoud"}, {"code": "411010043", "label": "adherant boussaidani abd el rahman"}, {"code": "411010044", "label": "adherant labandji ayad abd elssalem"}, {"code": "411010045", "label": "Adherant mazouzi yasser"}, {"code": "411010046", "label": "Adherant mazouzi akram"}, {"code": "411010047", "label": "adherant karouni mohamed hossam eddine "}, {"code": "411010048", "label": "adherant bouchnak sami idriss"}, {"code": "411010049", "label": "adherant chabi mahdi "}, {"code": "411010050", "label": "adherant djaadi ilyass chahine"}, {"code": "411010051", "label": "adherant cherif ahmed"}, {"code": "411010052", "label": "adherant radjai iyad"}, {"code": "411010053", "label": "adherant khalfi ouail abd ellah"}, {"code": "411010054", "label": "adherant amrani abd el rahim"}, {"code": "411010055", "label": "adherant rouibi djad"}, {"code": "411010056", "label": "adherant tas mohamed akram"}, {"code": "411010057", "label": "adherant saadaoui anes zaid"}, {"code": "411010058", "label": "adherant lounici mohamed"}, {"code": "411010059", "label": "adherant malki aymen"}, {"code": "411010060", "label": "adherant amrani djaouad"}, {"code": "411010061", "label": "adherant bachi mohamed amine"}, {"code": "411010062", "label": "adherant niyar youcef"}, {"code": "411010063", "label": "adherant saadoudi iyad"}, {"code": "411010064", "label": "adherant nasef nassim"}, {"code": "411010065", "label": "adherant sayoud adem"}, {"code": "411010066", "label": "adherant kertous mohamed amine"}, {"code": "411010067", "label": "adherant hambli ilyas mohamed adem"}, {"code": "411010068", "label": "adherant amrani alaa eddine"}, {"code": "411010069", "label": "adherant maidi abd elillah"}, {"code": "411010070", "label": "adherant maidi amir sif eleddine"}, {"code": "411010071", "label": "adherant hamadache mohamed amir"}, {"code": "411010072", "label": "adherant aliouache anes"}, {"code": "411010073", "label": "adherant aliouache nazim nacer eddine"}, {"code": "411010074", "label": "adherant aliouache mohamed fadi"}, {"code": "411010075", "label": "Adherant oukil adem"}, {"code": "411010076", "label": "adherant oukil taki"}, {"code": "411010077", "label": "adherant roumene mohamed anes "}, {"code": "411010078", "label": "Adherant mouhouche ahmed idriss "}, {"code": "411010079", "label": "adherant taha ilyass"}, {"code": "411010080", "label": "adherant mouhouche mohamed ameur"}, {"code": "411010081", "label": "adherant mouhouche anes"}, {"code": "411010082", "label": "adherant mouhouche mahdi abd elhamid"}, {"code": "411010083", "label": "adherant janane mohamed abd elmalek"}, {"code": "411010084", "label": "adherant ferhat abd elghani"}, {"code": "411010085", "label": "Adherant hini rayenne"}, {"code": "411010086", "label": "adherant moknin abd erraouf"}, {"code": "411010087", "label": "adherant tigrine abd eljalil"}, {"code": "411010088", "label": "adherant zrarek wassim raid"}, {"code": "411010089", "label": "adherant boussahaki riad"}, {"code": "411010090", "label": "adherant chilali akrem"}, {"code": "411010091", "label": "adherant ghazel mohamed yassine"}, {"code": "411010092", "label": "Adherant teur adel"}, {"code": "411010093", "label": "adherant teur djaoued"}, {"code": "411010094", "label": "adherant kandi youcef"}, {"code": "411010095", "label": "adherant khadhar raid    "}, {"code": "411010096", "label": "adherant hadjal raid mohamed"}, {"code": "411010097", "label": "adherant driche mahdi"}, {"code": "411010098", "label": "ADHERANT CHIKH YANES"}, {"code": "411010099", "label": "adherant khaloufi imad"}, {"code": "411010100", "label": "Aderant bouzidi ouail"}, {"code": "411010101", "label": "adherant bouhali mohamed rassim"}, {"code": "411010102", "label": "adherant amrani abd erhman"}, {"code": "411010103", "label": "adherant tass haithem"}, {"code": "411010104", "label": "adherant guenoune abd elbariaa"}, {"code": "411010105", "label": "adherant ait messaoud assil"}, {"code": "411010106", "label": "adherant khelili khaled"}, {"code": "411010107", "label": "adherant khelili chihab"}, {"code": "411010108", "label": "adherant hamana mohamed islam"}, {"code": "411010109", "label": "adherant barahmi mohamed mishal"}, {"code": "411010110", "label": "adherant nacef djaoued"}, {"code": "411010111", "label": "adherant achich taym"}, {"code": "411010112", "label": "adherant bouchemla louai abd el rahman"}, {"code": "411010113", "label": "adherant boudjaadi saber"}, {"code": "411010114", "label": "adherant laaribi mohamed islam"}, {"code": "411010115", "label": "adherant massaoudi mohamed achref"}, {"code": "411010116", "label": "ADHERANT BABA KHOYA MOHAMED ISLAM"}];
@@ -40,20 +35,10 @@ console.log('SML CONFIG CHECK:', {
     await loadAll();
   }
 
-  document.querySelectorAll('[data-tab]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('[data-tab]').forEach(x =>
-      x.classList.toggle('active', x === btn)
-    );
-
-    ['dashboard','journal','grandlivre','balance','stock','reports'].forEach(tab => {
-      const panel = $('tab-' + tab);
-      if (panel) {
-        panel.classList.toggle('hidden', tab !== btn.dataset.tab);
-      }
-    });
+  document.querySelectorAll('[data-tab]').forEach(btn => btn.onclick = () => {
+    document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('active', x === btn));
+    ['dashboard','journal','grandlivre','balance','stock','reports'].forEach(tab => $('tab-' + tab).classList.toggle('hidden', tab !== btn.dataset.tab));
   });
-});
 
   async function loadAll() {
     await loadAccounts();
@@ -220,104 +205,27 @@ console.log('SML CONFIG CHECK:', {
     sel.innerHTML = '<option value="">Sélectionner un compte</option>' + accounts.map(a => `<option value="${esc(a.numero_compte)}">${esc(a.numero_compte)} – ${esc(a.designation)}</option>`).join('');
     if (accounts.some(a => a.numero_compte === previous)) sel.value = previous;
   }
-  
-function ledgerRows(year, account) {
+  function ledgerRows(year, account) {
     let running = 0;
-
-    return periodEntries(year)
-      .filter(e =>
-        String(e.compte_debit) === String(account) ||
-        String(e.compte_credit) === String(account)
-      )
-      .sort((a,b) =>
-        String(a.date_operation).localeCompare(String(b.date_operation)) ||
-        String(a.piece).localeCompare(String(b.piece))
-      )
+    return periodEntries(year).filter(e => String(e.compte_debit) === String(account) || String(e.compte_credit) === String(account))
+      .sort((a,b) => String(a.date_operation).localeCompare(String(b.date_operation)) || String(a.piece).localeCompare(String(b.piece)))
       .map(e => {
-        const debit = String(e.compte_debit) === String(account)
-          ? Number(e.montant || 0) : 0;
-
-        const credit = String(e.compte_credit) === String(account)
-          ? Number(e.montant || 0) : 0;
-
+        const debit = String(e.compte_debit) === String(account) ? Number(e.montant || 0) : 0;
+        const credit = String(e.compte_credit) === String(account) ? Number(e.montant || 0) : 0;
         running += debit - credit;
-
-        return {
-          Date: e.date_operation,
-          Piece: e.piece,
-          Libelle: e.libelle,
-          Debit: debit,
-          Credit: credit,
-          SoldeDebiteur: Math.max(running, 0),
-          SoldeCrediteur: Math.max(-running, 0)
-        };
+        return {Date:e.date_operation, Piece:e.piece, Libelle:e.libelle, Debit:debit, Credit:credit, Solde:running};
       });
-}
-
-function renderLedger() {
+  }
+  function renderLedger() {
     const year = $('ledgerYear').value, account = $('ledgerAccount').value;
-
-    if (!account) {
-        msg('ledgerMsg','Sélectionnez un compte pour afficher son Grand Livre.','danger');
-        $('ledgerResult').innerHTML='';
-        return [];
-    }
-
+    if (!account) { msg('ledgerMsg','Sélectionnez un compte pour afficher son Grand Livre.','danger'); $('ledgerResult').innerHTML=''; return []; }
     const rows = ledgerRows(year, account);
     const acc = accounts.find(a => String(a.numero_compte) === String(account));
-
-    const total = rows.reduce((v,r)=>({
-        d: v.d + r.Debit,
-        c: v.c + r.Credit
-    }),{d:0,c:0});
-
-    const finalDebit = rows.length ? rows[rows.length-1].SoldeDebiteur : 0;
-    const finalCredit = rows.length ? rows[rows.length-1].SoldeCrediteur : 0;
-
-    $('ledgerResult').innerHTML = `
-      <h3>${esc(account)} – ${esc(acc?.designation || '')}</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Pièce</th>
-            <th>Libellé</th>
-            <th>Débit (DA)</th>
-            <th>Crédit (DA)</th>
-            <th>Solde débiteur (DA)</th>
-            <th>Solde créditeur (DA)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map(r=>`
-            <tr>
-              <td>${esc(r.Date)}</td>
-              <td>${esc(r.Piece)}</td>
-              <td>${esc(r.Libelle)}</td>
-              <td>${money(r.Debit)}</td>
-              <td>${money(r.Credit)}</td>
-              <td>${money(r.SoldeDebiteur)}</td>
-              <td>${money(r.SoldeCrediteur)}</td>
-            </tr>
-          `).join('')}
-          <tr>
-            <th colspan="3">TOTAL</th>
-            <th>${money(total.d)}</th>
-            <th>${money(total.c)}</th>
-            <th>${money(finalDebit)}</th>
-            <th>${money(finalCredit)}</th>
-          </tr>
-        </tbody>
-      </table>`;
-
-    msg('ledgerMsg',
-      `${rows.length} mouvement(s) validé(s) – Exercice ${year}. Le solde progressif est présenté séparément en solde débiteur et créditeur. Le solde part de zéro faute d’à-nouveau importé.`,
-      'success'
-    );
-
+    const total = rows.reduce((v,r)=>({d:v.d+r.Debit,c:v.c+r.Credit}),{d:0,c:0});
+    $('ledgerResult').innerHTML = `<h3>${esc(account)} – ${esc(acc?.designation || '')}</h3><table><thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde progressif (DA)</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.Date)}</td><td>${esc(r.Piece)}</td><td>${esc(r.Libelle)}</td><td>${money(r.Debit)}</td><td>${money(r.Credit)}</td><td>${money(r.Solde)}</td></tr>`).join('')}<tr><th colspan="3">TOTAL</th><th>${money(total.d)}</th><th>${money(total.c)}</th><th>${money(rows.length ? rows[rows.length-1].Solde : 0)}</th></tr></tbody></table>`;
+    msg('ledgerMsg', `${rows.length} mouvement(s) validé(s) – Exercice ${year}. Le solde progressif part de zéro faute d’à-nouveau importé.`, 'success');
     return rows;
-}
-
+  }
   $('showLedger').onclick = renderLedger;
   $('exportLedgerXlsx').onclick = () => { const rows=renderLedger(); if(rows.length) downloadXlsx('Grand_Livre_SML_'+$('ledgerAccount').value,rows,'Grand Livre',$('ledgerYear').value); };
   $('exportLedgerDocx').onclick = async () => {
@@ -399,6 +307,99 @@ function renderLedger() {
     $('bilanActifResult').innerHTML='<div class="scroll"><table><thead><tr><th>Compte</th><th>Désignation</th><th>Solde (DA)</th></tr></thead><tbody>'+rows.map(r=>`<tr><td>${esc(r.Compte)}</td><td>${esc(r.Désignation)}</td><td>${r.Solde_DA===null?'':money(r.Solde_DA)}</td></tr>`).join('')+'</tbody></table></div>';
     msg('reportMsg','Bilan Actif calculé à partir des écritures validées jusqu’au 31/12/'+$('reportYear').value+'. Les soldes créditeurs éventuels sur comptes d’actif doivent être analysés.','success');
   }
+
+  // États complémentaires : soldes cumulés à la date de clôture et résultat de l'exercice.
+  function balancesAsOf(cutoff) {
+    const sums = new Map(accounts.map(a => [String(a.numero_compte), {debit:0,credit:0}]));
+    for (const e of entries) {
+      if (e.statut !== 'validee' || !e.date_operation || e.date_operation > cutoff) continue;
+      const amount = Number(e.montant || 0);
+      const d = String(e.compte_debit), c = String(e.compte_credit);
+      if (!sums.has(d)) sums.set(d,{debit:0,credit:0});
+      if (!sums.has(c)) sums.set(c,{debit:0,credit:0});
+      sums.get(d).debit += amount; sums.get(c).credit += amount;
+    }
+    return sums;
+  }
+  function accountRowsByClass(year, classes, mode) {
+    const sums = balancesAsOf(String(year) + '-12-31');
+    return accounts.filter(a => classes.includes(String(a.numero_compte).trim().charAt(0))).map(a => {
+      const t=sums.get(String(a.numero_compte)) || {debit:0,credit:0};
+      const net=t.debit-t.credit;
+      const amount=mode==='debit'?Math.max(0,net):Math.max(0,-net);
+      return {Compte:String(a.numero_compte),Désignation:a.designation,Montant_DA:amount};
+    }).filter(r=>r.Montant_DA>0.00001).sort((a,b)=>a.Compte.localeCompare(b.Compte,undefined,{numeric:true}));
+  }
+  function bilanPassifRows() {
+    const year=$('reportYear').value;
+    const capitaux=accountRowsByClass(year,['1'],'credit');
+    const dettes=accountRowsByClass(year,['4'],'credit');
+    const tresorerie=accountRowsByClass(year,['5'],'credit');
+    const cr=compteResultatRows();
+    const resultat=cr.find(r=>r.Rubrique==='RÉSULTAT NET DE L’EXERCICE')?.Montant_DA || 0;
+    const total = rows => rows.reduce((s,r)=>s+r.Montant_DA,0);
+    return [
+      {Compte:'',Désignation:'CAPITAUX PROPRES',Montant_DA:null},...capitaux,
+      {Compte:'',Désignation:'Résultat net de l’exercice',Montant_DA:resultat},
+      {Compte:'',Désignation:'TOTAL CAPITAUX PROPRES',Montant_DA:total(capitaux)+resultat},
+      {Compte:'',Désignation:'DETTES',Montant_DA:null},...dettes,
+      {Compte:'',Désignation:'TOTAL DETTES',Montant_DA:total(dettes)},
+      {Compte:'',Désignation:'TRÉSORERIE PASSIVE',Montant_DA:null},...tresorerie,
+      {Compte:'',Désignation:'TOTAL TRÉSORERIE PASSIVE',Montant_DA:total(tresorerie)},
+      {Compte:'',Désignation:'TOTAL GÉNÉRAL PASSIF',Montant_DA:total(capitaux)+resultat+total(dettes)+total(tresorerie)}
+    ];
+  }
+  function compteResultatRows() {
+    const year=$('reportYear').value;
+    const sums=new Map(accounts.map(a=>[String(a.numero_compte),{debit:0,credit:0}]));
+    for(const e of periodEntries(year)){
+      const amount=Number(e.montant||0),d=String(e.compte_debit),c=String(e.compte_credit);
+      if(!sums.has(d))sums.set(d,{debit:0,credit:0}); if(!sums.has(c))sums.set(c,{debit:0,credit:0});
+      sums.get(d).debit+=amount; sums.get(c).credit+=amount;
+    }
+    const charges=accounts.filter(a=>String(a.numero_compte).trim().startsWith('6')).map(a=>{const t=sums.get(String(a.numero_compte))||{debit:0,credit:0};return {Compte:String(a.numero_compte),Désignation:a.designation,Montant_DA:Math.max(0,t.debit-t.credit)};}).filter(r=>r.Montant_DA>0.00001);
+    const produits=accounts.filter(a=>String(a.numero_compte).trim().startsWith('7')).map(a=>{const t=sums.get(String(a.numero_compte))||{debit:0,credit:0};return {Compte:String(a.numero_compte),Désignation:a.designation,Montant_DA:Math.max(0,t.credit-t.debit)};}).filter(r=>r.Montant_DA>0.00001);
+    const totalCharges=charges.reduce((s,r)=>s+r.Montant_DA,0),totalProduits=produits.reduce((s,r)=>s+r.Montant_DA,0),resultat=totalProduits-totalCharges;
+    return [
+      {Compte:'',Rubrique:'CHARGES',Désignation:'CHARGES',Montant_DA:null},
+      ...charges.map(r=>({Compte:r.Compte,Rubrique:'Charge',Désignation:r.Désignation,Montant_DA:r.Montant_DA})),
+      {Compte:'',Rubrique:'TOTAL CHARGES',Désignation:'TOTAL CHARGES',Montant_DA:totalCharges},
+      {Compte:'',Rubrique:'PRODUITS',Désignation:'PRODUITS',Montant_DA:null},
+      ...produits.map(r=>({Compte:r.Compte,Rubrique:'Produit',Désignation:r.Désignation,Montant_DA:r.Montant_DA})),
+      {Compte:'',Rubrique:'TOTAL PRODUITS',Désignation:'TOTAL PRODUITS',Montant_DA:totalProduits},
+      {Compte:'',Rubrique:'RÉSULTAT NET DE L’EXERCICE',Désignation:resultat>=0?'Bénéfice':'Perte',Montant_DA:resultat}
+    ];
+  }
+  function renderFinancialTable(target, rows, title) {
+    $(target).innerHTML=`<h3>${esc(title)} – Exercice ${esc($('reportYear').value)}</h3><div class="scroll"><table><thead><tr><th>Compte</th><th>Rubrique / Désignation</th><th>Montant (DA)</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.Compte||'')}</td><td>${esc(r.Désignation||r.Rubrique||'')}</td><td>${r.Montant_DA===null?'':money(r.Montant_DA)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  function renderBilanPassif(){const rows=bilanPassifRows();renderFinancialTable('bilanPassifResult',rows,'BILAN – PASSIF');msg('reportMsg','Bilan Passif calculé à partir des soldes créditeurs cumulés au 31/12/'+$('reportYear').value+'. Vérifier le rapprochement avec le modèle Excel source avant validation.','success');return rows;}
+  function renderCompteResultat(){const rows=compteResultatRows();renderFinancialTable('compteResultatResult',rows,'COMPTE DE RÉSULTAT');msg('reportMsg','Compte de Résultat calculé à partir des mouvements validés de l’exercice '+$('reportYear').value+'.','success');return rows;}
+  function financialExportRows(rows){return rows.map(r=>({Compte:r.Compte||'',Rubrique:r.Désignation||r.Rubrique||'',Montant_DA:r.Montant_DA===null?'':r.Montant_DA}));}
+  function exportFinancialXlsx(file,rows,sheet){if(!rows.length){msg('reportMsg','Aucune donnée à exporter.','danger');return;}downloadXlsx(file,financialExportRows(rows),sheet);}
+  async function exportFinancialDocx(file,title,rows){
+    if(!window.docx){msg('reportMsg','La bibliothèque Word n’est pas chargée.','danger');return;}
+    const {Document,Packer,Paragraph,Table,TableRow,TableCell,WidthType}=docx;
+    const head=['Compte','Rubrique / Désignation','Montant (DA)'].map(v=>new TableCell({children:[new Paragraph({text:v,bold:true})]}));
+    const body=rows.map(r=>[r.Compte||'',r.Désignation||r.Rubrique||'',r.Montant_DA===null?'':money(r.Montant_DA)].map(v=>new TableCell({children:[new Paragraph(String(v))]})));
+    const table=new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({children:head}),...body.map(c=>new TableRow({children:c}))]});
+    const d=new Document({sections:[{children:[new Paragraph({text:'ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)',heading:1}),new Paragraph({text:title,heading:2}),new Paragraph('Exercice '+$('reportYear').value+' – Situation au 31/12/'+$('reportYear').value),table]}]});
+    saveBlob(await Packer.toBlob(d),file+'_'+$('reportYear').value+'.docx');
+  }
+  function printFinancial(title,rows){
+    const w=window.open('','_blank');if(!w){msg('reportMsg','Autorisez les fenêtres contextuelles pour imprimer cet état.','danger');return;}
+    const body=rows.map(r=>`<tr><td>${esc(r.Compte||'')}</td><td>${esc(r.Désignation||r.Rubrique||'')}</td><td class="num">${r.Montant_DA===null?'':money(r.Montant_DA)}</td></tr>`).join('');
+    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font:12px Arial,sans-serif;color:#111;margin:22mm 18mm}h1{text-align:center;font-size:16px;margin:0 0 8px}h2{text-align:center;font-size:14px;margin:0 0 6px}.date{text-align:center;margin-bottom:18px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #444;padding:6px}th{background:#eee}.num{text-align:right;white-space:nowrap}@page{size:A4 portrait;margin:15mm}</style></head><body><h1>ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)</h1><h2>${esc(title)}</h2><div class="date">Exercice ${esc($('reportYear').value)} – Situation au 31/12/${esc($('reportYear').value)}</div><table><thead><tr><th>Compte</th><th>Rubrique / Désignation</th><th>Montant (DA)</th></tr></thead><tbody>${body}</tbody></table><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();
+  }
+  $('showBilanPassif').onclick=renderBilanPassif;
+  $('exportBilanPassifXlsx').onclick=()=>exportFinancialXlsx('Bilan_Passif_SML',bilanPassifRows(),'Bilan Passif');
+  $('exportBilanPassifDocx').onclick=()=>exportFinancialDocx('Bilan_Passif_SML','BILAN – PASSIF',bilanPassifRows());
+  $('printBilanPassif').onclick=()=>printFinancial('BILAN – PASSIF',bilanPassifRows());
+  $('showCompteResultat').onclick=renderCompteResultat;
+  $('exportCompteResultatXlsx').onclick=()=>exportFinancialXlsx('Compte_Resultat_SML',compteResultatRows(),'Compte de Résultat');
+  $('exportCompteResultatDocx').onclick=()=>exportFinancialDocx('Compte_Resultat_SML','COMPTE DE RÉSULTAT',compteResultatRows());
+  $('printCompteResultat').onclick=()=>printFinancial('COMPTE DE RÉSULTAT',compteResultatRows());
+  $('printBilanActif').onclick=()=>printFinancial('BILAN – ACTIF',bilanActifRows().map(r=>({Compte:r.Compte,Désignation:r.Désignation,Montant_DA:r.Solde_DA})));
 
   function saveBlob(blob,name) { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
 
