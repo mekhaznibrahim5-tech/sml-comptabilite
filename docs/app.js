@@ -371,10 +371,37 @@
     ];
   }
   function renderFinancialTable(target, rows, title) {
-    $(target).innerHTML=`<h3>${esc(title)} – Exercice ${esc($('reportYear').value)}</h3><div class="scroll"><table><thead><tr><th>Compte</th><th>Rubrique / Désignation</th><th>Montant (DA)</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.Compte||'')}</td><td>${esc(r.Désignation||r.Rubrique||'')}</td><td>${r.Montant_DA===null?'':money(r.Montant_DA)}</td></tr>`).join('')}</tbody></table></div>`;
+    const el = $(target);
+    if (!el) throw new Error('Zone d’affichage introuvable : ' + target);
+    if (!Array.isArray(rows)) throw new Error('Les données de l’état financier ne sont pas valides.');
+    const year = $('reportYear')?.value || String(new Date().getFullYear());
+    el.innerHTML = `<h3>${esc(title)} – Exercice ${esc(year)}</h3><div class="scroll"><table><thead><tr><th>Compte</th><th>Rubrique / Désignation</th><th>Montant (DA)</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.Compte||'')}</td><td>${esc(r.Désignation||r.Rubrique||'')}</td><td>${r.Montant_DA===null || r.Montant_DA===undefined ? '' : money(r.Montant_DA)}</td></tr>`).join('')}</tbody></table></div>`;
+    if (!rows.length) el.insertAdjacentHTML('beforeend', '<p class="muted">Aucune ligne à afficher pour cet exercice.</p>');
   }
-  function renderBilanPassif(){const rows=bilanPassifRows();renderFinancialTable('bilanPassifResult',rows,'BILAN – PASSIF');msg('reportMsg','Bilan Passif calculé à partir des soldes créditeurs cumulés au 31/12/'+$('reportYear').value+'. Vérifier le rapprochement avec le modèle Excel source avant validation.','success');return rows;}
-  function renderCompteResultat(){const rows=compteResultatRows();renderFinancialTable('compteResultatResult',rows,'COMPTE DE RÉSULTAT');msg('reportMsg','Compte de Résultat calculé à partir des mouvements validés de l’exercice '+$('reportYear').value+'.','success');return rows;}
+  function runFinancialReport(target, title, buildRows, successMessage) {
+    const output = $(target);
+    try {
+      if (output) output.innerHTML = '';
+      const rows = buildRows();
+      renderFinancialTable(target, rows, title);
+      msg('reportMsg', successMessage, 'success');
+      return rows;
+    } catch (error) {
+      const message = error && error.message ? error.message : String(error);
+      if (output) output.innerHTML = `<p class="msg danger">Impossible d’afficher cet état : ${esc(message)}</p>`;
+      msg('reportMsg', 'Erreur lors du calcul de l’état financier : ' + message, 'danger');
+      console.error('SML financial report error:', error);
+      return [];
+    }
+  }
+  function renderBilanPassif(){
+    const year=$('reportYear')?.value || String(new Date().getFullYear());
+    return runFinancialReport('bilanPassifResult','BILAN – PASSIF',bilanPassifRows,'Bilan Passif calculé pour l’exercice '+year+'. Vérifier le rapprochement avec le modèle Excel source avant validation.');
+  }
+  function renderCompteResultat(){
+    const year=$('reportYear')?.value || String(new Date().getFullYear());
+    return runFinancialReport('compteResultatResult','COMPTE DE RÉSULTAT',compteResultatRows,'Compte de Résultat calculé pour l’exercice '+year+'.');
+  }
   function financialExportRows(rows){return rows.map(r=>({Compte:r.Compte||'',Rubrique:r.Désignation||r.Rubrique||'',Montant_DA:r.Montant_DA===null?'':r.Montant_DA}));}
   function exportFinancialXlsx(file,rows,sheet){if(!rows.length){msg('reportMsg','Aucune donnée à exporter.','danger');return;}downloadXlsx(file,financialExportRows(rows),sheet);}
   async function exportFinancialDocx(file,title,rows){
@@ -391,11 +418,13 @@
     const body=rows.map(r=>`<tr><td>${esc(r.Compte||'')}</td><td>${esc(r.Désignation||r.Rubrique||'')}</td><td class="num">${r.Montant_DA===null?'':money(r.Montant_DA)}</td></tr>`).join('');
     w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font:12px Arial,sans-serif;color:#111;margin:22mm 18mm}h1{text-align:center;font-size:16px;margin:0 0 8px}h2{text-align:center;font-size:14px;margin:0 0 6px}.date{text-align:center;margin-bottom:18px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #444;padding:6px}th{background:#eee}.num{text-align:right;white-space:nowrap}@page{size:A4 portrait;margin:15mm}</style></head><body><h1>ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)</h1><h2>${esc(title)}</h2><div class="date">Exercice ${esc($('reportYear').value)} – Situation au 31/12/${esc($('reportYear').value)}</div><table><thead><tr><th>Compte</th><th>Rubrique / Désignation</th><th>Montant (DA)</th></tr></thead><tbody>${body}</tbody></table><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();
   }
-  $('showBilanPassif').onclick=renderBilanPassif;
+  const passifButton = $('showBilanPassif');
+  if (passifButton) { passifButton.type = 'button'; passifButton.addEventListener('click', ev => { ev.preventDefault(); renderBilanPassif(); }); }
   $('exportBilanPassifXlsx').onclick=()=>exportFinancialXlsx('Bilan_Passif_SML',bilanPassifRows(),'Bilan Passif');
   $('exportBilanPassifDocx').onclick=()=>exportFinancialDocx('Bilan_Passif_SML','BILAN – PASSIF',bilanPassifRows());
   $('printBilanPassif').onclick=()=>printFinancial('BILAN – PASSIF',bilanPassifRows());
-  $('showCompteResultat').onclick=renderCompteResultat;
+  const resultButton = $('showCompteResultat');
+  if (resultButton) { resultButton.type = 'button'; resultButton.addEventListener('click', ev => { ev.preventDefault(); renderCompteResultat(); }); }
   $('exportCompteResultatXlsx').onclick=()=>exportFinancialXlsx('Compte_Resultat_SML',compteResultatRows(),'Compte de Résultat');
   $('exportCompteResultatDocx').onclick=()=>exportFinancialDocx('Compte_Resultat_SML','COMPTE DE RÉSULTAT',compteResultatRows());
   $('printCompteResultat').onclick=()=>printFinancial('COMPTE DE RÉSULTAT',compteResultatRows());
