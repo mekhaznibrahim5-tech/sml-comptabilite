@@ -18,17 +18,35 @@
     return true;
   }
 
-  $('loginBtn').onclick = async () => {
-    if (!sb && !setup()) return;
-    const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
-    if (error) { msg('loginMsg', 'Connexion refusée : ' + error.message, 'danger'); return; }
-    session = data.session; await enter();
-  };
-  $('logoutBtn').onclick = async () => {
-    if (sb) await sb.auth.signOut();
-    session = null; $('app').classList.add('hidden'); $('login').classList.remove('hidden');
-  };
+  $('loginBtn').type = 'button';
 
+$('loginBtn').onclick = async () => {
+  const btn = $('loginBtn');
+  btn.disabled = true;
+  msg('loginMsg', 'Connexion en cours...', '');
+
+  try {
+    if (!sb && !setup()) return;
+
+    const { data, error } = await sb.auth.signInWithPassword({
+      email: $('email').value.trim(),
+      password: $('password').value
+    });
+
+    if (error) {
+      msg('loginMsg', 'Connexion refusée : ' + error.message, 'danger');
+      return;
+    }
+
+    session = data.session;
+    await enter();
+
+  } catch (error) {
+    msg('loginMsg', 'Erreur technique : ' + error.message, 'danger');
+  } finally {
+    btn.disabled = false;
+  }
+};
   async function enter() {
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
     $('userLabel').textContent = session?.user?.email || 'Utilisateur';
