@@ -188,21 +188,22 @@
     totals.get(credit).credit += amount;
   }
 
+  const byCode = new Map(
+    accounts.map(a => [String(a.numero_compte), a])
+  );
+
   const rows = [...totals.entries()].map(([code, t]) => {
-    const account = accounts.find(
-      a => String(a.numero_compte) === code
-    );
     const net = t.debit - t.credit;
 
     return {
       Compte: code,
-      Intitule: account?.designation || '',
+      Intitule: byCode.get(code)?.designation || '',
       Total_Debit: t.debit,
       Total_Credit: t.credit,
       Solde_Debiteur: Math.max(0, net),
       Solde_Crediteur: Math.max(0, -net)
     };
-  }).filter(r => r.Total_Debit || r.Total_Credit);
+  }).filter(r => r.Total_Debit > 0 || r.Total_Credit > 0);
 
   const sum = rows.reduce((v, r) => ({
     debit: v.debit + r.Total_Debit,
@@ -212,7 +213,7 @@
   }), { debit: 0, credit: 0, sd: 0, sc: 0 });
 
   return { rows, sum };
-}
+    
   }
   $('exportBalanceXlsx').onclick = () => {
     const {rows,sum} = balanceRows($('reportYear').value);
