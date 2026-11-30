@@ -37,7 +37,7 @@
 
   document.querySelectorAll('[data-tab]').forEach(btn => btn.onclick = () => {
     document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('active', x === btn));
-    ['dashboard','journal','stock','reports'].forEach(tab => $('tab-' + tab).classList.toggle('hidden', tab !== btn.dataset.tab));
+    ['dashboard','journal','grandlivre','balance','stock','reports'].forEach(tab => $('tab-' + tab).classList.toggle('hidden', tab !== btn.dataset.tab));
   });
 
   async function loadAll() {
@@ -59,7 +59,7 @@
   }
 
   async function loadEntries() {
-    const { data, error } = await sb.from('journal').select('id,date_operation,piece,libelle,compte_debit,compte_credit,montant,observation,origine,statut,created_by,validated_by,validated_at').order('date_operation', { ascending: false }).limit(500);
+    const { data, error } = await sb.from('journal').select('id,date_operation,piece,libelle,compte_debit,compte_credit,montant,observation,origine,statut,created_by,validated_by,validated_at').order('date_operation', { ascending: false }).limit(5000);
     if (error) { msg('entryMsg', 'Chargement du journal : ' + error.message, 'danger'); entries = []; return; }
     entries = data || [];
     $('entries').innerHTML = entries.map(e => `<tr><td>${esc(e.date_operation)}</td><td>${esc(e.piece)}</td><td>${esc(e.libelle)}</td><td>${esc(e.compte_debit)}</td><td>${esc(e.compte_credit)}</td><td>${money(e.montant)}</td><td>${esc(e.statut)}</td><td>${e.statut === 'brouillon' ? `<button class="secondary" data-valid="${esc(e.id)}">Valider</button>` : ''}</td></tr>`).join('');
@@ -154,22 +154,40 @@
   function fillYears() {
     const years = [...new Set(entries.map(e => String(e.date_operation || '').slice(0,4)).filter(Boolean))];
     const currentYear = String(new Date().getFullYear()); if (!years.includes(currentYear)) years.push(currentYear);
-    $('reportYear').innerHTML = years.sort().reverse().map(y => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+    const options = years.sort().reverse().map(y => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+    for (const id of ['reportYear','ledgerYear','balanceYear']) { if ($(id)) { const old = $(id).value; $(id).innerHTML = options; if (years.includes(old)) $(id).value = old; } }
+    fillLedgerAccounts();
   }
   function reportRows() {
     const year = $('reportYear').value;
     return entries.filter(e => e.statut === 'validee' && String(e.date_operation).startsWith(year)).map(e => ({ Date:e.date_operation, Piece:e.piece, Libelle:e.libelle, Debit:e.compte_debit, Credit:e.compte_credit, Montant:Number(e.montant) }));
   }
   $('exportJournalXlsx').onclick = () => downloadXlsx('Journal_SML', reportRows(), 'Journal');
+  function periodEntries(year) { return entries.filter(e => e.statut === 'validee' && String(e.date_operation || '').startsWith(String(year))); }
+  function balanceRows(year) {
+    const totals = new Map(accounts.map(a => [String(a.numero_compte), { debit:0, credit:0 }]));
+    for (const e of periodEntries(year)) {
+      const amount = Number(e.montant || 0);
+      if (!totals.has(String(e.compte_debit))) totals.set(String(e.compte_debit), {debit:0,credit:0});
+      if (!totals.has(String(e.compte_credit))) totals.set(String(e.compte_credit), {debit:0,credit:0});
+      totals.get(String(e.compte_debit)).debit += amount;
+      totals.get(String(e.compte_credit)).credit += amount;
+    }
+    const rows = accounts.map(a => {
+      const t = totals.get(String(a.numero_compte)) || {debit:0,credit:0};
+      const net = t.debit - t.credit;
+      return {Compte:a.numero_compte, Intitule:a.designation, Total_Debit:t.debit, Total_Credit:t.credit, Solde_Debiteur:Math.max(0,net), Solde_Crediteur:Math.max(0,-net)};
+    });
+    const sum = rows.reduce((v,r) => ({debit:v.debit+r.Total_Debit,credit:v.credit+r.Total_Credit,sd:v.sd+r.Solde_Debiteur,sc:v.sc+r.Solde_Crediteur}), {debit:0,credit:0,sd:0,sc:0});
+    return {rows, sum};
+  }
   $('exportBalanceXlsx').onclick = () => {
-    const balances = {};
-    for (const e of reportRows()) { balances[e.Debit] = (balances[e.Debit] || 0) + e.Montant; balances[e.Credit] = (balances[e.Credit] || 0) - e.Montant; }
-    const rows = accounts.map(a => { const balance = balances[a.numero_compte] || 0; return { Compte:a.numero_compte, Intitule:a.designation, Solde:balance, Debit:Math.max(0,balance), Credit:Math.max(0,-balance) }; });
-    downloadXlsx('Balance_SML', rows, 'Balance');
+    const {rows,sum} = balanceRows($('reportYear').value);
+    downloadXlsx('Balance_SML', [...rows, {Compte:'TOTAL',Intitule:'',Total_Debit:sum.debit,Total_Credit:sum.credit,Solde_Debiteur:sum.sd,Solde_Crediteur:sum.sc}], 'Balance', $('reportYear').value);
   };
-  function downloadXlsx(name, rows, sheet) {
+  function downloadXlsx(name, rows, sheet, year = $('reportYear').value) {
     if (!window.XLSX) { msg('reportMsg', 'La bibliothèque Excel n’est pas chargée.', 'danger'); return; }
-    const ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, sheet); XLSX.writeFile(wb, name + '_' + $('reportYear').value + '.xlsx');
+    const ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, sheet); XLSX.writeFile(wb, name + '_' + year + '.xlsx');
   }
   $('exportJournalDocx').onclick = async () => {
     if (!window.docx) { msg('reportMsg', 'La bibliothèque Word n’est pas chargée.', 'danger'); return; }
@@ -180,7 +198,70 @@
     const d = new Document({ sections:[{ children:[new Paragraph({text:'ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)',heading:1}),new Paragraph({text:'Journal comptable – Exercice '+$('reportYear').value,heading:2}),table] }] });
     saveBlob(await Packer.toBlob(d), 'Journal_SML_' + $('reportYear').value + '.docx');
   };
-  $('exportBalanceDocx').onclick = () => msg('reportMsg', 'L’export Word de la balance sera ajouté après validation de sa mise en page. L’export Excel est disponible.', 'danger');
+  $('exportBalanceDocx').onclick = () => exportBalanceWord($('reportYear').value, 'reportMsg');
+  function fillLedgerAccounts() {
+    const sel = $('ledgerAccount'); if (!sel) return;
+    const previous = sel.value;
+    sel.innerHTML = '<option value="">Sélectionner un compte</option>' + accounts.map(a => `<option value="${esc(a.numero_compte)}">${esc(a.numero_compte)} – ${esc(a.designation)}</option>`).join('');
+    if (accounts.some(a => a.numero_compte === previous)) sel.value = previous;
+  }
+  function ledgerRows(year, account) {
+    let running = 0;
+    return periodEntries(year).filter(e => String(e.compte_debit) === String(account) || String(e.compte_credit) === String(account))
+      .sort((a,b) => String(a.date_operation).localeCompare(String(b.date_operation)) || String(a.piece).localeCompare(String(b.piece)))
+      .map(e => {
+        const debit = String(e.compte_debit) === String(account) ? Number(e.montant || 0) : 0;
+        const credit = String(e.compte_credit) === String(account) ? Number(e.montant || 0) : 0;
+        running += debit - credit;
+        return {Date:e.date_operation, Piece:e.piece, Libelle:e.libelle, Debit:debit, Credit:credit, Solde:running};
+      });
+  }
+  function renderLedger() {
+    const year = $('ledgerYear').value, account = $('ledgerAccount').value;
+    if (!account) { msg('ledgerMsg','Sélectionnez un compte pour afficher son Grand Livre.','danger'); $('ledgerResult').innerHTML=''; return []; }
+    const rows = ledgerRows(year, account);
+    const acc = accounts.find(a => String(a.numero_compte) === String(account));
+    const total = rows.reduce((v,r)=>({d:v.d+r.Debit,c:v.c+r.Credit}),{d:0,c:0});
+    $('ledgerResult').innerHTML = `<h3>${esc(account)} – ${esc(acc?.designation || '')}</h3><table><thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde progressif (DA)</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.Date)}</td><td>${esc(r.Piece)}</td><td>${esc(r.Libelle)}</td><td>${money(r.Debit)}</td><td>${money(r.Credit)}</td><td>${money(r.Solde)}</td></tr>`).join('')}<tr><th colspan="3">TOTAL</th><th>${money(total.d)}</th><th>${money(total.c)}</th><th>${money(rows.length ? rows[rows.length-1].Solde : 0)}</th></tr></tbody></table>`;
+    msg('ledgerMsg', `${rows.length} mouvement(s) validé(s) – Exercice ${year}. Le solde progressif part de zéro faute d’à-nouveau importé.`, 'success');
+    return rows;
+  }
+  $('showLedger').onclick = renderLedger;
+  $('exportLedgerXlsx').onclick = () => { const rows=renderLedger(); if(rows.length) downloadXlsx('Grand_Livre_SML_'+$('ledgerAccount').value,rows,'Grand Livre',$('ledgerYear').value); };
+  $('exportLedgerDocx').onclick = async () => {
+    const rows=renderLedger(); if(!rows.length) return;
+    if(!window.docx){msg('ledgerMsg','La bibliothèque Word n’est pas chargée.','danger');return;}
+    const {Document,Packer,Paragraph,Table,TableRow,TableCell,WidthType}=docx;
+    const account=$('ledgerAccount').value, acc=accounts.find(a=>String(a.numero_compte)===String(account));
+    const head=['Date','Pièce','Libellé','Débit','Crédit','Solde'].map(v=>new TableCell({children:[new Paragraph({text:v,bold:true})]}));
+    const body=rows.map(r=>[r.Date,r.Piece,r.Libelle,money(r.Debit),money(r.Credit),money(r.Solde)].map(v=>new TableCell({children:[new Paragraph(String(v??''))]})));
+    const table=new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({children:head}),...body.map(c=>new TableRow({children:c}))]});
+    const d=new Document({sections:[{children:[new Paragraph({text:'ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)',heading:1}),new Paragraph({text:'GRAND LIVRE – Exercice '+$('ledgerYear').value,heading:2}),new Paragraph(account+' – '+(acc?.designation||'')),table]}]});
+    saveBlob(await Packer.toBlob(d),'Grand_Livre_'+account+'_'+$('ledgerYear').value+'.docx');
+  };
+  function renderBalance(year) {
+    const {rows,sum}=balanceRows(year);
+    $('balanceResult').innerHTML=`<table><thead><tr><th>N° compte</th><th>Intitulé</th><th>Total débit (DA)</th><th>Total crédit (DA)</th><th>Solde débiteur (DA)</th><th>Solde créditeur (DA)</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.Compte)}</td><td>${esc(r.Intitule)}</td><td>${money(r.Total_Debit)}</td><td>${money(r.Total_Credit)}</td><td>${money(r.Solde_Debiteur)}</td><td>${money(r.Solde_Crediteur)}</td></tr>`).join('')}<tr><th colspan="2">TOTAL</th><th>${money(sum.debit)}</th><th>${money(sum.credit)}</th><th>${money(sum.sd)}</th><th>${money(sum.sc)}</th></tr></tbody></table>`;
+    const balanced=Math.abs(sum.debit-sum.credit)<0.005;
+    msg('balanceMsg',`Exercice ${year} – ${balanced?'Balance équilibrée':'Écart débit/crédit : '+money(sum.debit-sum.credit)+' DA'}. ${periodEntries(year).length} écriture(s) validée(s). Les à-nouveaux ne sont pas inclus.`,balanced?'success':'danger');
+    return {rows,sum};
+  }
+  $('showBalance').onclick = () => renderBalance($('balanceYear').value);
+  $('exportBalanceTabXlsx').onclick = () => { const {rows,sum}=renderBalance($('balanceYear').value); downloadXlsx('Balance_SML',[...rows,{Compte:'TOTAL',Intitule:'',Total_Debit:sum.debit,Total_Credit:sum.credit,Solde_Debiteur:sum.sd,Solde_Crediteur:sum.sc}],'Balance',$('balanceYear').value); };
+  async function exportBalanceWord(year, messageId) {
+    if(!window.docx){msg(messageId,'La bibliothèque Word n’est pas chargée.','danger');return;}
+    const {rows,sum}=balanceRows(year), {Document,Packer,Paragraph,Table,TableRow,TableCell,WidthType}=docx;
+    const head=['N° compte','Intitulé','Total débit','Total crédit','Solde débiteur','Solde créditeur'].map(v=>new TableCell({children:[new Paragraph({text:v,bold:true})]}));
+    const body=rows.map(r=>[r.Compte,r.Intitule,money(r.Total_Debit),money(r.Total_Credit),money(r.Solde_Debiteur),money(r.Solde_Crediteur)].map(v=>new TableCell({children:[new Paragraph(String(v??''))]})));
+    body.push(['TOTAL','',money(sum.debit),money(sum.credit),money(sum.sd),money(sum.sc)].map(v=>new TableCell({children:[new Paragraph(String(v))]})));
+    const table=new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({children:head}),...body.map(c=>new TableRow({children:c}))]});
+    const d=new Document({sections:[{children:[new Paragraph({text:'ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)',heading:1}),new Paragraph({text:'BALANCE GÉNÉRALE – Exercice '+year,heading:2}),table]}]});
+    saveBlob(await Packer.toBlob(d),'Balance_SML_'+year+'.docx');
+  }
+  $('exportBalanceTabDocx').onclick = () => exportBalanceWord($('balanceYear').value,'balanceMsg');
+  $('printLedger').onclick = () => { renderLedger(); window.print(); };
+  $('printBalance').onclick = () => { renderBalance($('balanceYear').value); window.print(); };
+
   $('showBilanActif').onclick = renderBilanActif;
   $('exportBilanActifXlsx').onclick = () => {
     const rows = bilanActifRows();
