@@ -215,26 +215,104 @@
     sel.innerHTML = '<option value="">Sélectionner un compte</option>' + accounts.map(a => `<option value="${esc(a.numero_compte)}">${esc(a.numero_compte)} – ${esc(a.designation)}</option>`).join('');
     if (accounts.some(a => a.numero_compte === previous)) sel.value = previous;
   }
-  function ledgerRows(year, account) {
+  
+function ledgerRows(year, account) {
     let running = 0;
-    return periodEntries(year).filter(e => String(e.compte_debit) === String(account) || String(e.compte_credit) === String(account))
-      .sort((a,b) => String(a.date_operation).localeCompare(String(b.date_operation)) || String(a.piece).localeCompare(String(b.piece)))
+
+    return periodEntries(year)
+      .filter(e =>
+        String(e.compte_debit) === String(account) ||
+        String(e.compte_credit) === String(account)
+      )
+      .sort((a,b) =>
+        String(a.date_operation).localeCompare(String(b.date_operation)) ||
+        String(a.piece).localeCompare(String(b.piece))
+      )
       .map(e => {
-        const debit = String(e.compte_debit) === String(account) ? Number(e.montant || 0) : 0;
-        const credit = String(e.compte_credit) === String(account) ? Number(e.montant || 0) : 0;
+        const debit = String(e.compte_debit) === String(account)
+          ? Number(e.montant || 0) : 0;
+
+        const credit = String(e.compte_credit) === String(account)
+          ? Number(e.montant || 0) : 0;
+
         running += debit - credit;
-        return {Date:e.date_operation, Piece:e.piece, Libelle:e.libelle, Debit:debit, Credit:credit, Solde:running};
+
+        return {
+          Date: e.date_operation,
+          Piece: e.piece,
+          Libelle: e.libelle,
+          Debit: debit,
+          Credit: credit,
+          SoldeDebiteur: Math.max(running, 0),
+          SoldeCrediteur: Math.max(-running, 0)
+        };
       });
-  }
-  function renderLedger() {
+}
+
+function renderLedger() {
     const year = $('ledgerYear').value, account = $('ledgerAccount').value;
-    if (!account) { msg('ledgerMsg','Sélectionnez un compte pour afficher son Grand Livre.','danger'); $('ledgerResult').innerHTML=''; return []; }
+
+    if (!account) {
+        msg('ledgerMsg','Sélectionnez un compte pour afficher son Grand Livre.','danger');
+        $('ledgerResult').innerHTML='';
+        return [];
+    }
+
     const rows = ledgerRows(year, account);
     const acc = accounts.find(a => String(a.numero_compte) === String(account));
-    const total = rows.reduce((v,r)=>({d:v.d+r.Debit,c:v.c+r.Credit}),{d:0,c:0});
-    $('ledgerResult').innerHTML = `<h3>${esc(account)} – ${esc(acc?.designation || '')}</h3><table><thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde progressif (DA)</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.Date)}</td><td>${esc(r.Piece)}</td><td>${esc(r.Libelle)}</td><td>${money(r.Debit)}</td><td>${money(r.Credit)}</td><td>${money(r.Solde)}</td></tr>`).join('')}<tr><th colspan="3">TOTAL</th><th>${money(total.d)}</th><th>${money(total.c)}</th><th>${money(rows.length ? rows[rows.length-1].Solde : 0)}</th></tr></tbody></table>`;
-    msg('ledgerMsg', `${rows.length} mouvement(s) validé(s) – Exercice ${year}. Le solde progressif part de zéro faute d’à-nouveau importé.`, 'success');
+
+    const total = rows.reduce((v,r)=>({
+        d: v.d + r.Debit,
+        c: v.c + r.Credit
+    }),{d:0,c:0});
+
+    const finalDebit = rows.length ? rows[rows.length-1].SoldeDebiteur : 0;
+    const finalCredit = rows.length ? rows[rows.length-1].SoldeCrediteur : 0;
+
+    $('ledgerResult').innerHTML = `
+      <h3>${esc(account)} – ${esc(acc?.designation || '')}</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Pièce</th>
+            <th>Libellé</th>
+            <th>Débit (DA)</th>
+            <th>Crédit (DA)</th>
+            <th>Solde débiteur (DA)</th>
+            <th>Solde créditeur (DA)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r=>`
+            <tr>
+              <td>${esc(r.Date)}</td>
+              <td>${esc(r.Piece)}</td>
+              <td>${esc(r.Libelle)}</td>
+              <td>${money(r.Debit)}</td>
+              <td>${money(r.Credit)}</td>
+              <td>${money(r.SoldeDebiteur)}</td>
+              <td>${money(r.SoldeCrediteur)}</td>
+            </tr>
+          `).join('')}
+          <tr>
+            <th colspan="3">TOTAL</th>
+            <th>${money(total.d)}</th>
+            <th>${money(total.c)}</th>
+            <th>${money(finalDebit)}</th>
+            <th>${money(finalCredit)}</th>
+          </tr>
+        </tbody>
+      </table>`;
+
+    msg('ledgerMsg',
+      `${rows.length} mouvement(s) validé(s) – Exercice ${year}. Le solde progressif est présenté séparément en solde débiteur et créditeur. Le solde part de zéro faute d’à-nouveau importé.`,
+      'success'
+    );
+
     return rows;
+}
+
   }
   $('showLedger').onclick = renderLedger;
   $('exportLedgerXlsx').onclick = () => { const rows=renderLedger(); if(rows.length) downloadXlsx('Grand_Livre_SML_'+$('ledgerAccount').value,rows,'Grand Livre',$('ledgerYear').value); };
