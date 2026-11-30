@@ -216,7 +216,7 @@
 
   return { rows, sum };
 }
-  }
+  
   $('exportBalanceXlsx').onclick = () => {
     const {rows,sum} = balanceRows($('reportYear').value);
     downloadXlsx('Balance_SML', [...rows, {Compte:'TOTAL',Intitule:'',Total_Debit:sum.debit,Total_Credit:sum.credit,Solde_Debiteur:sum.sd,Solde_Crediteur:sum.sc}], 'Balance', $('reportYear').value);
