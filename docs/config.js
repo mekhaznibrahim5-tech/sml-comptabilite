@@ -1,4 +1,4 @@
 window.SUPABASE_CONFIG = {
   url: "https://xojritacujgucigdzlkg.supabase.co",
-  anonKey: "ضع_المفتاح_العام_هنا"
+  anonKey: "sb_publishable_المفتاح_الحقيقي_كاملاً"
 };
