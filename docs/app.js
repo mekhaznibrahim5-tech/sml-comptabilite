@@ -35,10 +35,20 @@
     await loadAll();
   }
 
-  document.querySelectorAll('[data-tab]').forEach(btn => btn.onclick = () => {
-    document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('active', x === btn));
-    ['dashboard','journal','grandlivre','balance','stock','reports'].forEach(tab => $('tab-' + tab).classList.toggle('hidden', tab !== btn.dataset.tab));
+  document.querySelectorAll('[data-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-tab]').forEach(x =>
+      x.classList.toggle('active', x === btn)
+    );
+
+    ['dashboard','journal','grandlivre','balance','stock','reports'].forEach(tab => {
+      const panel = $('tab-' + tab);
+      if (panel) {
+        panel.classList.toggle('hidden', tab !== btn.dataset.tab);
+      }
+    });
   });
+});
 
   async function loadAll() {
     await loadAccounts();
