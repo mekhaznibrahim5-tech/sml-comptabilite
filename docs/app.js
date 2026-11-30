@@ -168,7 +168,7 @@
   const totals = new Map(
     accounts.map(a => [
       String(a.numero_compte),
-      { debit: 0, credit: 0 }
+      { debit: 0, credit: 0, designation: a.designation }
     ])
   );
 
@@ -177,34 +177,25 @@
     const debit = String(e.compte_debit);
     const credit = String(e.compte_credit);
 
-    if (!totals.has(debit)) {
-      totals.set(debit, { debit: 0, credit: 0 });
-    }
-    if (!totals.has(credit)) {
-      totals.set(credit, { debit: 0, credit: 0 });
-    }
+    if (!totals.has(debit))
+      totals.set(debit, { debit: 0, credit: 0, designation: debit });
+
+    if (!totals.has(credit))
+      totals.set(credit, { debit: 0, credit: 0, designation: credit });
 
     totals.get(debit).debit += amount;
     totals.get(credit).credit += amount;
   }
 
-  const byCode = new Map(
-    accounts.map(a => [String(a.numero_compte), a])
-  );
-
   const rows = [...totals.entries()]
-    .map(([code, t]) => {
-      const net = t.debit - t.credit;
-
-      return {
-        Compte: code,
-        Intitule: byCode.get(code)?.designation || '',
-        Total_Debit: t.debit,
-        Total_Credit: t.credit,
-        Solde_Debiteur: Math.max(0, net),
-        Solde_Crediteur: Math.max(0, -net)
-      };
-    })
+    .map(([code, t]) => ({
+      Compte: code,
+      Intitule: t.designation,
+      Total_Debit: t.debit,
+      Total_Credit: t.credit,
+      Solde_Debiteur: Math.max(0, t.debit - t.credit),
+      Solde_Crediteur: Math.max(0, t.credit - t.debit)
+    }))
     .filter(r => r.Total_Debit > 0 || r.Total_Credit > 0);
 
   const sum = rows.reduce((v, r) => ({
