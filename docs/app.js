@@ -173,10 +173,13 @@
       totals.get(String(e.compte_debit)).debit += amount;
       totals.get(String(e.compte_credit)).credit += amount;
     }
-    const rows = accounts.map(a => {
-      const t = totals.get(String(a.numero_compte)) || {debit:0,credit:0};
-      const net = t.debit - t.credit;
-      return {Compte:a.numero_compte, Intitule:a.designation, Total_Debit:t.debit, Total_Credit:t.credit, Solde_Debiteur:Math.max(0,net), Solde_Crediteur:Math.max(0,-net)};
+    const rows = ACTIF_LINES
+  .map(x => ({
+    Compte: x.code,
+    Désignation: byCode.get(x.code)?.designation || x.label,
+    Solde_DA: Math.max(0, Number(sums[x.code] || 0))
+  }))
+  .filter(r => r.Solde_DA > 0.00001);
     });
     const sum = rows.reduce((v,r) => ({debit:v.debit+r.Total_Debit,credit:v.credit+r.Total_Credit,sd:v.sd+r.Solde_Debiteur,sc:v.sc+r.Solde_Crediteur}), {debit:0,credit:0,sd:0,sc:0});
     return {rows, sum};
