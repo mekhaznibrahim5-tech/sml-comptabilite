@@ -1,0 +1,36 @@
+
+{
+  "name": "sml-comptabilite",
+  "version": "1.0.0",
+  "description": "SML Comptabilite - Gestion comptable de l'association",
+  "main": "main.js",
+  "author": "SML",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "dz.sml.comptabilite",
+    "productName": "SML Comptabilite",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "docs/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "artifactName": "SML-Comptabilite-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
