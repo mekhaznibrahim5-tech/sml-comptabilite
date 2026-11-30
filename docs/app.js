@@ -289,7 +289,15 @@
       sums[e.compte_credit] = (sums[e.compte_credit] || 0) - amount;
     }
     const byCode = new Map(accounts.map(a => [String(a.numero_compte),a]));
-    const rows = ACTIF_LINES.map(x => ({Compte:x.code,Désignation:byCode.get(x.code)?.designation || x.label,Solde_DA:Number(sums[x.code] || 0)}));
+    // Le bilan présente les actifs selon leur solde débiteur uniquement.
+    // Un solde créditeur (ex. 530010 Caisse créditrice) ne doit jamais être
+    // affiché en négatif à l'Actif : il est repris côté Passif par le calcul
+    // des soldes créditeurs des comptes de trésorerie.
+    const rows = ACTIF_LINES.map(x => ({
+      Compte:x.code,
+      Désignation:byCode.get(x.code)?.designation || x.label,
+      Solde_DA:Math.max(0, Number(sums[x.code] || 0))
+    }));
     const immo = rows.filter(r => r.Compte === '218010');
     const circulant = rows.filter(r => r.Compte !== '218010');
     const totalImmo = immo.reduce((s,r)=>s+r.Solde_DA,0);
