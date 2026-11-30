@@ -318,7 +318,6 @@ function renderLedger() {
     return rows;
 }
 
-  }
   $('showLedger').onclick = renderLedger;
   $('exportLedgerXlsx').onclick = () => { const rows=renderLedger(); if(rows.length) downloadXlsx('Grand_Livre_SML_'+$('ledgerAccount').value,rows,'Grand Livre',$('ledgerYear').value); };
   $('exportLedgerDocx').onclick = async () => {
