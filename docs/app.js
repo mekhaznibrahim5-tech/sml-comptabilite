@@ -165,24 +165,54 @@
   $('exportJournalXlsx').onclick = () => downloadXlsx('Journal_SML', reportRows(), 'Journal');
   function periodEntries(year) { return entries.filter(e => e.statut === 'validee' && String(e.date_operation || '').startsWith(String(year))); }
   function balanceRows(year) {
-    const totals = new Map(accounts.map(a => [String(a.numero_compte), { debit:0, credit:0 }]));
-    for (const e of periodEntries(year)) {
-      const amount = Number(e.montant || 0);
-      if (!totals.has(String(e.compte_debit))) totals.set(String(e.compte_debit), {debit:0,credit:0});
-      if (!totals.has(String(e.compte_credit))) totals.set(String(e.compte_credit), {debit:0,credit:0});
-      totals.get(String(e.compte_debit)).debit += amount;
-      totals.get(String(e.compte_credit)).credit += amount;
+  const totals = new Map(
+    accounts.map(a => [
+      String(a.numero_compte),
+      { debit: 0, credit: 0 }
+    ])
+  );
+
+  for (const e of periodEntries(year)) {
+    const amount = Number(e.montant || 0);
+    const debit = String(e.compte_debit);
+    const credit = String(e.compte_credit);
+
+    if (!totals.has(debit)) {
+      totals.set(debit, { debit: 0, credit: 0 });
     }
-    const rows = ACTIF_LINES
-  .map(x => ({
-    Compte: x.code,
-    Désignation: byCode.get(x.code)?.designation || x.label,
-    Solde_DA: Math.max(0, Number(sums[x.code] || 0))
-  }))
-  .filter(r => r.Solde_DA > 0.00001);
-    });
-    const sum = rows.reduce((v,r) => ({debit:v.debit+r.Total_Debit,credit:v.credit+r.Total_Credit,sd:v.sd+r.Solde_Debiteur,sc:v.sc+r.Solde_Crediteur}), {debit:0,credit:0,sd:0,sc:0});
-    return {rows, sum};
+    if (!totals.has(credit)) {
+      totals.set(credit, { debit: 0, credit: 0 });
+    }
+
+    totals.get(debit).debit += amount;
+    totals.get(credit).credit += amount;
+  }
+
+  const rows = [...totals.entries()].map(([code, t]) => {
+    const account = accounts.find(
+      a => String(a.numero_compte) === code
+    );
+    const net = t.debit - t.credit;
+
+    return {
+      Compte: code,
+      Intitule: account?.designation || '',
+      Total_Debit: t.debit,
+      Total_Credit: t.credit,
+      Solde_Debiteur: Math.max(0, net),
+      Solde_Crediteur: Math.max(0, -net)
+    };
+  }).filter(r => r.Total_Debit || r.Total_Credit);
+
+  const sum = rows.reduce((v, r) => ({
+    debit: v.debit + r.Total_Debit,
+    credit: v.credit + r.Total_Credit,
+    sd: v.sd + r.Solde_Debiteur,
+    sc: v.sc + r.Solde_Crediteur
+  }), { debit: 0, credit: 0, sd: 0, sc: 0 });
+
+  return { rows, sum };
+}
   }
   $('exportBalanceXlsx').onclick = () => {
     const {rows,sum} = balanceRows($('reportYear').value);
