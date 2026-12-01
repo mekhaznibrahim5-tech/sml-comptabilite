@@ -468,39 +468,28 @@ $('loginBtn').onclick = async () => {
 
   function bilanActifRows() {
     const year = $('reportYear').value;
-    const cutoff = year + '-12-31';
-    const sums = {};
-    for (const e of entries) {
-      if (e.statut !== 'validee' || !e.date_operation || e.date_operation > cutoff) continue;
-      const amount = Number(e.montant || 0);
-      sums[e.compte_debit] = (sums[e.compte_debit] || 0) + amount;
-      sums[e.compte_credit] = (sums[e.compte_credit] || 0) - amount;
-    }
-    const byCode = new Map(accounts.map(a => [String(a.numero_compte),a]));
-    // Le bilan présente les actifs selon leur solde débiteur uniquement.
-    // Un solde créditeur (ex. 530010 Caisse créditrice) ne doit jamais être
-    // affiché en négatif à l'Actif : il est repris côté Passif par le calcul
-    // des soldes créditeurs des comptes de trésorerie.
-    const rows = ACTIF_LINES.map(x => ({
-      Compte:x.code,
-      Désignation:byCode.get(x.code)?.designation || x.label,
-      Solde_DA:Math.max(0, Number(sums[x.code] || 0))
+    // Actif = soldes débiteurs nets des classes 2 et 3 (immobilisations/stocks)
+    // et des classes 4 et 5 (créances et disponibilités). Les soldes créditeurs
+    // des classes 2/3 sont conservés en négatif (ex. amortissements).
+    const immo = accountRowsByClass(year,['2','3'],'debit',true).map(r=>({
+      Compte:r.Compte,Désignation:r.Désignation,Solde_DA:r.Montant_DA
     }));
-    const immo = rows.filter(r => r.Compte === '218010');
     const actifOrder = ['411','421','445','530','512'];
-    const circulant = rows.filter(r => r.Compte !== '218010').sort((a,b) => {
-      const pa = actifOrder.indexOf(String(a.Compte).slice(0,3));
-      const pb = actifOrder.indexOf(String(b.Compte).slice(0,3));
-      return (pa < 0 ? actifOrder.length : pa) - (pb < 0 ? actifOrder.length : pb)
-        || String(a.Compte).localeCompare(String(b.Compte), undefined, {numeric:true});
+    const circulant = accountRowsByClass(year,['4','5'],'debit',false).map(r=>({
+      Compte:r.Compte,Désignation:r.Désignation,Solde_DA:r.Montant_DA
+    })).sort((a,b)=>{
+      const pa=actifOrder.indexOf(String(a.Compte).slice(0,3));
+      const pb=actifOrder.indexOf(String(b.Compte).slice(0,3));
+      return (pa<0?actifOrder.length:pa)-(pb<0?actifOrder.length:pb)
+        || String(a.Compte).localeCompare(String(b.Compte),undefined,{numeric:true});
     });
-    const totalImmo = immo.reduce((s,r)=>s+r.Solde_DA,0);
-    const totalCirc = circulant.reduce((s,r)=>s+r.Solde_DA,0);
+    const totalImmo=immo.reduce((s,r)=>s+r.Solde_DA,0);
+    const totalCirc=circulant.reduce((s,r)=>s+r.Solde_DA,0);
     return [
-      {Compte:'',Désignation:'IMMOBILISATIONS',Solde_DA:null},...immo,
-      {Compte:'',Désignation:'TOTAL IMMOBILISATIONS',Solde_DA:totalImmo},
-      {Compte:'',Désignation:'ACTIF CIRCULANT',Solde_DA:null},...circulant,
-      {Compte:'',Désignation:'TOTAL ACTIF CIRCULANT',Solde_DA:totalCirc},
+      {Compte:'',Désignation:'IMMOBILISATIONS ET STOCKS',Solde_DA:null},...immo,
+      {Compte:'',Désignation:'TOTAL IMMOBILISATIONS ET STOCKS',Solde_DA:totalImmo},
+      {Compte:'',Désignation:'ACTIF CIRCULANT ET TRÉSORERIE',Solde_DA:null},...circulant,
+      {Compte:'',Désignation:'TOTAL ACTIF CIRCULANT ET TRÉSORERIE',Solde_DA:totalCirc},
       {Compte:'',Désignation:'TOTAL GÉNÉRAL ACTIF',Solde_DA:totalImmo+totalCirc}
     ];
   }
@@ -523,32 +512,41 @@ $('loginBtn').onclick = async () => {
     }
     return sums;
   }
-  function accountRowsByClass(year, classes, mode) {
+  function accountRowsByClass(year, classes, mode, includeNegative = false) {
     const sums = balancesAsOf(String(year) + '-12-31');
     return accounts.filter(a => classes.includes(String(a.numero_compte).trim().charAt(0))).map(a => {
       const t=sums.get(String(a.numero_compte)) || {debit:0,credit:0};
       const net=t.debit-t.credit;
-      const amount=mode==='debit'?Math.max(0,net):Math.max(0,-net);
-      return {Compte:String(a.numero_compte),Désignation:a.designation,Montant_DA:amount};
-    }).filter(r=>r.Montant_DA>0.00001).sort((a,b)=>a.Compte.localeCompare(b.Compte,undefined,{numeric:true}));
+      const amount=mode==='debit'?net:-net;
+      return {Compte:String(a.numero_compte),Désignation:a.designation,Montant_DA:includeNegative?amount:Math.max(0,amount)};
+    }).filter(r=>includeNegative?Math.abs(r.Montant_DA)>0.00001:r.Montant_DA>0.00001)
+      .sort((a,b)=>a.Compte.localeCompare(b.Compte,undefined,{numeric:true}));
   }
   function bilanPassifRows() {
     const year=$('reportYear').value;
-    const capitaux=accountRowsByClass(year,['1'],'credit');
+    // Les capitaux propres sont présentés en solde net : un solde débiteur
+    // (déficit/report débiteur) diminue le total du passif.
+    const capitaux=accountRowsByClass(year,['1'],'credit',true);
     const dettes=accountRowsByClass(year,['4'],'credit');
     const tresorerie=accountRowsByClass(year,['5'],'credit');
     const cr=compteResultatRows();
     const resultat=cr.find(r=>r.Rubrique==='RÉSULTAT NET DE L’EXERCICE')?.Montant_DA || 0;
-    const total = rows => rows.reduce((s,r)=>s+r.Montant_DA,0);
+    const total = rows => rows.reduce((s,r)=>s+Number(r.Montant_DA||0),0);
+    const totalCapitaux=total(capitaux)+resultat;
+    const totalDettes=total(dettes);
+    const totalTresorerie=total(tresorerie);
+    const totalPassif=totalCapitaux+totalDettes+totalTresorerie;
+    const totalActif=(bilanActifRows().find(r=>r.Désignation==='TOTAL GÉNÉRAL ACTIF')||{}).Solde_DA||0;
     return [
       {Compte:'',Désignation:'CAPITAUX PROPRES',Montant_DA:null},...capitaux,
       {Compte:'',Désignation:'Résultat net de l’exercice',Montant_DA:resultat},
-      {Compte:'',Désignation:'TOTAL CAPITAUX PROPRES',Montant_DA:total(capitaux)+resultat},
+      {Compte:'',Désignation:'TOTAL CAPITAUX PROPRES',Montant_DA:totalCapitaux},
       {Compte:'',Désignation:'DETTES',Montant_DA:null},...dettes,
-      {Compte:'',Désignation:'TOTAL DETTES',Montant_DA:total(dettes)},
+      {Compte:'',Désignation:'TOTAL DETTES',Montant_DA:totalDettes},
       {Compte:'',Désignation:'TRÉSORERIE PASSIVE',Montant_DA:null},...tresorerie,
-      {Compte:'',Désignation:'TOTAL TRÉSORERIE PASSIVE',Montant_DA:total(tresorerie)},
-      {Compte:'',Désignation:'TOTAL GÉNÉRAL PASSIF',Montant_DA:total(capitaux)+resultat+total(dettes)+total(tresorerie)}
+      {Compte:'',Désignation:'TOTAL TRÉSORERIE PASSIVE',Montant_DA:totalTresorerie},
+      {Compte:'',Désignation:'TOTAL GÉNÉRAL PASSIF',Montant_DA:totalPassif},
+      {Compte:'',Désignation:'ÉCART AVEC LE TOTAL GÉNÉRAL ACTIF (PASSIF - ACTIF)',Montant_DA:totalPassif-totalActif}
     ];
   }
   function compteResultatRows() {
@@ -700,7 +698,7 @@ $('loginBtn').onclick = async () => {
       '<h4>أولاً: ملخص الوضعية المالية</h4><table><tbody>'+arabicReportRows(data).map(r=>'<tr><th>'+esc(r[0])+'</th><td class="num">'+fmt(r[1])+'</td></tr>').join('')+'</tbody></table>'+
       section('ثانياً: الإيرادات المسجلة',data.revenue)+
       section('ثالثاً: النفقات المسجلة',data.expenses)+
-      '<h4>رابعاً: ملاحظات وتوضيحات</h4><p>أُعدّ هذا التقرير اعتماداً على القيود المحاسبية المصادق عليها والمسجلة في البرنامج عن السنة المالية المحددة. ولا تشمل النتائج القيود التي ما زالت في حالة مسودة.</p>'+
+      '<h4>رابعاً: ملاحظات وتوضيحات</h4><p>أُعدّ هذا التقرير اعتماداً على البيانات المحاسبية المسجلة في البرنامج عن السنة المالية المحددة، ويعرض ملخص الإيرادات والنفقات والوضعية المالية للنادي.</p>'+
       '<p>عدد القيود المحاسبية المصادق عليها خلال السنة: '+data.validatedCount+'</p>'+
       '<p>حرر بـ: ............................ بتاريخ: ....../....../..........</p>'+
       '<div class="signatures"><span>أمين المال<br>الإمضاء والختم</span><span>رئيس النادي<br>الإمضاء والختم</span><span>الجمعية العامة<br>المصادقة</span></div></div>';
@@ -737,7 +735,7 @@ $('loginBtn').onclick = async () => {
       ...makeSection('ثانياً: الإيرادات المسجلة',data.revenue),
       ...makeSection('ثالثاً: النفقات المسجلة',data.expenses),
       p('رابعاً: ملاحظات وتوضيحات',true),
-      p('أُعدّ هذا التقرير اعتماداً على القيود المحاسبية المصادق عليها والمسجلة في البرنامج. ولا تشمل النتائج القيود التي ما زالت في حالة مسودة.'),
+      p('أُعدّ هذا التقرير اعتماداً على البيانات المحاسبية المسجلة في البرنامج، ويعرض ملخص الإيرادات والنفقات والوضعية المالية للنادي.'),
       p('عدد القيود المصادق عليها: '+data.validatedCount),
       p('حرر بـ: ............................ بتاريخ: ....../....../..........'),
       p('أمين المال: الإمضاء والختم                         رئيس النادي: الإمضاء والختم                         الجمعية العامة: المصادقة')
