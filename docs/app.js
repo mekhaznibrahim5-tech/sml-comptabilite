@@ -60,6 +60,9 @@ $('loginBtn').onclick = async () => {
     ['dashboard','journal','grandlivre','balance','stock','reports'].forEach(tab => $('tab-' + tab).classList.toggle('hidden', tab !== btn.dataset.tab));
   });
 
+  // Bouton Retour disponible depuis tous les modules : retour au tableau de bord.
+  $('returnBtn').onclick = () => document.querySelector('[data-tab="dashboard"]').click();
+
   async function loadAll() {
     await loadAccounts();
     await Promise.all([loadEntries(), loadStock()]);
