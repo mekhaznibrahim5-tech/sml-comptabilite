@@ -545,8 +545,7 @@ $('loginBtn').onclick = async () => {
       {Compte:'',Désignation:'TOTAL DETTES',Montant_DA:totalDettes},
       {Compte:'',Désignation:'TRÉSORERIE PASSIVE',Montant_DA:null},...tresorerie,
       {Compte:'',Désignation:'TOTAL TRÉSORERIE PASSIVE',Montant_DA:totalTresorerie},
-      {Compte:'',Désignation:'TOTAL GÉNÉRAL PASSIF',Montant_DA:totalPassif},
-      {Compte:'',Désignation:'ÉCART AVEC LE TOTAL GÉNÉRAL ACTIF (PASSIF - ACTIF)',Montant_DA:totalPassif-totalActif}
+      {Compte:'',Désignation:'TOTAL GÉNÉRAL PASSIF',Montant_DA:totalPassif}
     ];
   }
   function compteResultatRows() {
