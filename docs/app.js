@@ -320,9 +320,12 @@ $('loginBtn').onclick = async () => {
   $('exportBalanceDocx').onclick = () => exportBalanceWord($('reportYear').value, 'reportMsg');
   function fillLedgerAccounts() {
     const sel = $('ledgerAccount'); if (!sel) return;
-    const previous = sel.value;
-    sel.innerHTML = '<option value="">Sélectionner un compte</option>' + accounts.map(a => `<option value="${esc(a.numero_compte)}">${esc(a.numero_compte)} – ${esc(a.designation)}</option>`).join('');
-    if (accounts.some(a => a.numero_compte === previous)) sel.value = previous;
+    const previous = new Set(Array.from(sel.selectedOptions || []).map(o => o.value));
+    sel.innerHTML = accounts.map(a => `<option value="${esc(a.numero_compte)}">${esc(a.numero_compte)} – ${esc(a.designation)}</option>`).join('');
+    Array.from(sel.options).forEach(o => { o.selected = previous.has(o.value); });
+  }
+  function selectedLedgerAccounts() {
+    return Array.from($('ledgerAccount').selectedOptions || []).map(o => o.value).filter(Boolean);
   }
   function ledgerRows(year, account) {
     let running = 0;
@@ -336,27 +339,47 @@ $('loginBtn').onclick = async () => {
       });
   }
   function renderLedger() {
-    const year = $('ledgerYear').value, account = $('ledgerAccount').value;
-    if (!account) { msg('ledgerMsg','Sélectionnez un compte pour afficher son Grand Livre.','danger'); $('ledgerResult').innerHTML=''; return []; }
-    const rows = ledgerRows(year, account);
-    const acc = accounts.find(a => String(a.numero_compte) === String(account));
-    const total = rows.reduce((v,r)=>({d:v.d+r.Debit,c:v.c+r.Credit}),{d:0,c:0});
-    $('ledgerResult').innerHTML = `<h3>${esc(account)} – ${esc(acc?.designation || '')}</h3><table><thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde progressif (DA)</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.Date)}</td><td>${esc(r.Piece)}</td><td>${esc(r.Libelle)}</td><td>${money(r.Debit)}</td><td>${money(r.Credit)}</td><td>${money(r.Solde)}</td></tr>`).join('')}<tr><th colspan="3">TOTAL</th><th>${money(total.d)}</th><th>${money(total.c)}</th><th>${money(rows.length ? rows[rows.length-1].Solde : 0)}</th></tr></tbody></table>`;
-    msg('ledgerMsg', `${rows.length} mouvement(s) validé(s) – Exercice ${year}. Le solde progressif part de zéro faute d’à-nouveau importé.`, 'success');
-    return rows;
+    const year = $('ledgerYear').value, selected = selectedLedgerAccounts();
+    if (!selected.length) {
+      msg('ledgerMsg','Sélectionnez un ou plusieurs comptes (maintenez Ctrl pour sélectionner plusieurs comptes).','danger');
+      $('ledgerResult').innerHTML=''; return [];
+    }
+    const groups = selected.map(account => {
+      const rows = ledgerRows(year, account);
+      const acc = accounts.find(a => String(a.numero_compte) === String(account));
+      const total = rows.reduce((v,r)=>({d:v.d+r.Debit,c:v.c+r.Credit}),{d:0,c:0});
+      return {account, designation:acc?.designation || '', rows, total, closing:rows.length ? rows[rows.length-1].Solde : 0};
+    });
+    $('ledgerResult').innerHTML = groups.map(g => `<section class="ledger-account"><h3>${esc(g.account)} – ${esc(g.designation)}</h3>${g.rows.length ? `<table><thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde progressif (DA)</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td>${esc(r.Date)}</td><td>${esc(r.Piece)}</td><td>${esc(r.Libelle)}</td><td>${money(r.Debit)}</td><td>${money(r.Credit)}</td><td>${money(r.Solde)}</td></tr>`).join('')}<tr><th colspan="3">TOTAL</th><th>${money(g.total.d)}</th><th>${money(g.total.c)}</th><th>${money(g.closing)}</th></tr></tbody></table>` : '<p class="muted">Aucun mouvement validé pour ce compte sur cet exercice.</p>'}</section>`).join('');
+    const movementCount = groups.reduce((n,g)=>n+g.rows.length,0);
+    msg('ledgerMsg', `${selected.length} compte(s) affiché(s) – ${movementCount} mouvement(s) validé(s) – Exercice ${year}. Chaque compte conserve son propre solde progressif, calculé à partir de zéro faute d’à-nouveau importé.`, 'success');
+    return groups;
   }
   $('showLedger').onclick = renderLedger;
-  $('exportLedgerXlsx').onclick = () => { const rows=renderLedger(); if(rows.length) downloadXlsx('Grand_Livre_SML_'+$('ledgerAccount').value,rows,'Grand Livre',$('ledgerYear').value); };
+  $('exportLedgerXlsx').onclick = () => {
+    const groups=renderLedger(); if(!groups.length) return;
+    const rows=groups.flatMap(g=>[
+      {Compte:g.account,Intitule:g.designation,Date:'',Piece:'',Libelle:'',Debit:'',Credit:'',Solde:''},
+      ...g.rows.map(r=>({Compte:g.account,Intitule:g.designation,...r})),
+      {Compte:g.account,Intitule:'TOTAL',Date:'',Piece:'',Libelle:'',Debit:g.total.d,Credit:g.total.c,Solde:g.closing}
+    ]);
+    downloadXlsx('Grand_Livre_SML_'+$('ledgerYear').value,rows,'Grand Livre',$('ledgerYear').value);
+  };
   $('exportLedgerDocx').onclick = async () => {
-    const rows=renderLedger(); if(!rows.length) return;
+    const groups=renderLedger(); if(!groups.length) return;
     if(!window.docx){msg('ledgerMsg','La bibliothèque Word n’est pas chargée.','danger');return;}
     const {Document,Packer,Paragraph,Table,TableRow,TableCell,WidthType}=docx;
-    const account=$('ledgerAccount').value, acc=accounts.find(a=>String(a.numero_compte)===String(account));
-    const head=['Date','Pièce','Libellé','Débit','Crédit','Solde'].map(v=>new TableCell({children:[new Paragraph({text:v,bold:true})]}));
-    const body=rows.map(r=>[r.Date,r.Piece,r.Libelle,money(r.Debit),money(r.Credit),money(r.Solde)].map(v=>new TableCell({children:[new Paragraph(String(v??''))]})));
-    const table=new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({children:head}),...body.map(c=>new TableRow({children:c}))]});
-    const d=new Document({sections:[{children:[new Paragraph({text:'ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)',heading:1}),new Paragraph({text:'GRAND LIVRE – Exercice '+$('ledgerYear').value,heading:2}),new Paragraph(account+' – '+(acc?.designation||'')),table]}]});
-    saveBlob(await Packer.toBlob(d),'Grand_Livre_'+account+'_'+$('ledgerYear').value+'.docx');
+    const children=[new Paragraph({text:'ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)',heading:1}),new Paragraph({text:'GRAND LIVRE – Exercice '+$('ledgerYear').value,heading:2})];
+    for (const g of groups) {
+      children.push(new Paragraph({text:g.account+' – '+g.designation,heading:3}));
+      const head=['Date','Pièce','Libellé','Débit','Crédit','Solde'].map(v=>new TableCell({children:[new Paragraph({text:v,bold:true})]}));
+      const body=g.rows.map(r=>[r.Date,r.Piece,r.Libelle,money(r.Debit),money(r.Credit),money(r.Solde)].map(v=>new TableCell({children:[new Paragraph(String(v??''))]})));
+      body.push(['TOTAL','','',money(g.total.d),money(g.total.c),money(g.closing)].map(v=>new TableCell({children:[new Paragraph(String(v))]})));
+      const table=new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({children:head}),...body.map(c=>new TableRow({children:c}))]});
+      children.push(table);
+    }
+    const d=new Document({sections:[{children}]});
+    saveBlob(await Packer.toBlob(d),'Grand_Livre_SML_'+$('ledgerYear').value+'.docx');
   };
   function renderBalance(year) {
     const {rows,sum}=balanceRows(year);
