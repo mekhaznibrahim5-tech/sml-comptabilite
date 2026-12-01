@@ -442,8 +442,19 @@ $('loginBtn').onclick = async () => {
       const category = String(row.Rubrique || '');
       const key = prefix + '|' + category;
       if (!groups.has(key)) {
-        const accountingLabels = {'218':'Autres immobilisations corporelles'};
-        const grouped = {...row, Compte:prefix, Désignation:accountingLabels[prefix] || ('Regroupement des comptes ' + prefix), [amountField]:0};
+        const accountingLabels = {
+          '218':'Autres immobilisations corporelles',
+          '411':'Adhérant (client)',
+          '421':'Personnel - rémunérations dues',
+          '445':'État - impôts et taxes',
+          '512':'Banques',
+          '530':'Caisse'
+        };
+        const referenceAccount = accounts
+          .filter(a => String(a.numero_compte || '').trim().startsWith(prefix))
+          .sort((a,b) => String(a.numero_compte).trim().length - String(b.numero_compte).trim().length)[0];
+        const designation = accountingLabels[prefix] || referenceAccount?.designation || ('Compte ' + prefix);
+        const grouped = {...row, Compte:prefix, Désignation:designation, [amountField]:0};
         groups.set(key, grouped);
         result.push(grouped);
       }
