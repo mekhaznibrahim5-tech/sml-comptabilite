@@ -341,6 +341,10 @@ $('loginBtn').onclick = async () => {
         return {Date:e.date_operation, Piece:e.piece, Libelle:e.libelle, Debit:debit, Credit:credit, Solde:running};
       });
   }
+  function ledgerBalanceColumns(balance) {
+    const value = Number(balance || 0);
+    return {Solde_Debiteur: Math.max(0, value), Solde_Crediteur: Math.max(0, -value)};
+  }
   function renderLedger() {
     const year = $('ledgerYear').value, selected = selectedLedgerAccounts();
     if (!selected.length) {
@@ -353,18 +357,18 @@ $('loginBtn').onclick = async () => {
       const total = rows.reduce((v,r)=>({d:v.d+r.Debit,c:v.c+r.Credit}),{d:0,c:0});
       return {account, designation:acc?.designation || '', rows, total, closing:rows.length ? rows[rows.length-1].Solde : 0};
     });
-    $('ledgerResult').innerHTML = groups.map(g => `<section class="ledger-account"><h3>${esc(g.account)} – ${esc(g.designation)}</h3>${g.rows.length ? `<table><thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde progressif (DA)</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td>${esc(r.Date)}</td><td>${esc(r.Piece)}</td><td>${esc(r.Libelle)}</td><td>${money(r.Debit)}</td><td>${money(r.Credit)}</td><td>${money(r.Solde)}</td></tr>`).join('')}<tr><th colspan="3">TOTAL</th><th>${money(g.total.d)}</th><th>${money(g.total.c)}</th><th>${money(g.closing)}</th></tr></tbody></table>` : '<p class="muted">Aucun mouvement validé pour ce compte sur cet exercice.</p>'}</section>`).join('');
+    $('ledgerResult').innerHTML = groups.map(g => `<section class="ledger-account"><h3>${esc(g.account)} – ${esc(g.designation)}</h3>${g.rows.length ? `<table><thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde débiteur (DA)</th><th>Solde créditeur (DA)</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td>${esc(r.Date)}</td><td>${esc(r.Piece)}</td><td>${esc(r.Libelle)}</td><td>${money(r.Debit)}</td><td>${money(r.Credit)}</td><td>${money(ledgerBalanceColumns(r.Solde).Solde_Debiteur)}</td><td>${money(ledgerBalanceColumns(r.Solde).Solde_Crediteur)}</td></tr>`).join('')}<tr><th colspan="3">TOTAL</th><th>${money(g.total.d)}</th><th>${money(g.total.c)}</th><th>${money(ledgerBalanceColumns(g.closing).Solde_Debiteur)}</th><th>${money(ledgerBalanceColumns(g.closing).Solde_Crediteur)}</th></tr></tbody></table>` : '<p class="muted">Aucun mouvement validé pour ce compte sur cet exercice.</p>'}</section>`).join('');
     const movementCount = groups.reduce((n,g)=>n+g.rows.length,0);
-    msg('ledgerMsg', `${selected.length} compte(s) affiché(s) – ${movementCount} mouvement(s) validé(s) – Exercice ${year}. Chaque compte conserve son propre solde progressif, calculé à partir de zéro faute d’à-nouveau importé.`, 'success');
+    msg('ledgerMsg', `${selected.length} compte(s) affiché(s) – ${movementCount} mouvement(s) validé(s) – Exercice ${year}. Chaque compte conserve son calcul de solde cumulatif interne ; l’affichage distingue les soldes débiteurs et créditeurs.`, 'success');
     return groups;
   }
   $('showLedger').onclick = renderLedger;
   $('exportLedgerXlsx').onclick = () => {
     const groups=renderLedger(); if(!groups.length) return;
     const rows=groups.flatMap(g=>[
-      {Compte:g.account,Intitule:g.designation,Date:'',Piece:'',Libelle:'',Debit:'',Credit:'',Solde:''},
-      ...g.rows.map(r=>({Compte:g.account,Intitule:g.designation,...r})),
-      {Compte:g.account,Intitule:'TOTAL',Date:'',Piece:'',Libelle:'',Debit:g.total.d,Credit:g.total.c,Solde:g.closing}
+      {Compte:g.account,Intitule:g.designation,Date:'',Piece:'',Libelle:'',Debit:'',Credit:'',Solde_Debiteur:'',Solde_Crediteur:''},
+      ...g.rows.map(r=>({Compte:g.account,Intitule:g.designation,Date:r.Date,Piece:r.Piece,Libelle:r.Libelle,Debit:r.Debit,Credit:r.Credit,...ledgerBalanceColumns(r.Solde)})),
+      {Compte:g.account,Intitule:'TOTAL',Date:'',Piece:'',Libelle:'',Debit:g.total.d,Credit:g.total.c,...ledgerBalanceColumns(g.closing)}
     ]);
     downloadXlsx('Grand_Livre_SML_'+$('ledgerYear').value,rows,'Grand Livre',$('ledgerYear').value);
   };
@@ -375,9 +379,9 @@ $('loginBtn').onclick = async () => {
     const children=[new Paragraph({text:'ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)',heading:1}),new Paragraph({text:'GRAND LIVRE – Exercice '+$('ledgerYear').value,heading:2})];
     for (const g of groups) {
       children.push(new Paragraph({text:g.account+' – '+g.designation,heading:3}));
-      const head=['Date','Pièce','Libellé','Débit','Crédit','Solde'].map(v=>new TableCell({children:[new Paragraph({text:v,bold:true})]}));
-      const body=g.rows.map(r=>[r.Date,r.Piece,r.Libelle,money(r.Debit),money(r.Credit),money(r.Solde)].map(v=>new TableCell({children:[new Paragraph(String(v??''))]})));
-      body.push(['TOTAL','','',money(g.total.d),money(g.total.c),money(g.closing)].map(v=>new TableCell({children:[new Paragraph(String(v))]})));
+      const head=['Date','Pièce','Libellé','Débit (DA)','Crédit (DA)','Solde débiteur (DA)','Solde créditeur (DA)'].map(v=>new TableCell({children:[new Paragraph({text:v,bold:true})]}));
+      const body=g.rows.map(r=>[r.Date,r.Piece,r.Libelle,money(r.Debit),money(r.Credit),money(ledgerBalanceColumns(r.Solde).Solde_Debiteur),money(ledgerBalanceColumns(r.Solde).Solde_Crediteur)].map(v=>new TableCell({children:[new Paragraph(String(v??''))]})));
+      body.push(['TOTAL','','',money(g.total.d),money(g.total.c),money(ledgerBalanceColumns(g.closing).Solde_Debiteur),money(ledgerBalanceColumns(g.closing).Solde_Crediteur)].map(v=>new TableCell({children:[new Paragraph(String(v))]})));
       const table=new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({children:head}),...body.map(c=>new TableRow({children:c}))]});
       children.push(table);
     }
