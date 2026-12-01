@@ -475,7 +475,13 @@ $('loginBtn').onclick = async () => {
       Solde_DA:Math.max(0, Number(sums[x.code] || 0))
     }));
     const immo = rows.filter(r => r.Compte === '218010');
-    const circulant = rows.filter(r => r.Compte !== '218010');
+    const actifOrder = ['411','421','445','530','512'];
+    const circulant = rows.filter(r => r.Compte !== '218010').sort((a,b) => {
+      const pa = actifOrder.indexOf(String(a.Compte).slice(0,3));
+      const pb = actifOrder.indexOf(String(b.Compte).slice(0,3));
+      return (pa < 0 ? actifOrder.length : pa) - (pb < 0 ? actifOrder.length : pb)
+        || String(a.Compte).localeCompare(String(b.Compte), undefined, {numeric:true});
+    });
     const totalImmo = immo.reduce((s,r)=>s+r.Solde_DA,0);
     const totalCirc = circulant.reduce((s,r)=>s+r.Solde_DA,0);
     return [
