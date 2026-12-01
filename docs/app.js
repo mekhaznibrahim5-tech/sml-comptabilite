@@ -53,6 +53,8 @@ $('loginBtn').onclick = async () => {
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
     $('userLabel').textContent = 'SML Comptabilité';
     await loadAll();
+    loadLiteraryReport();
+    loadAssemblyMinutes();
   }
 
   document.querySelectorAll('[data-tab]').forEach(btn => btn.onclick = () => {
@@ -861,6 +863,90 @@ $('loginBtn').onclick = async () => {
     saveBlob(await Packer.toBlob(doc),'التقرير_الأدبي_SML_2026-2027.docx');
     msg('literaryReportMsg','تم إنشاء ملف Word للتقرير الأدبي.','success');
   };
+
+  const assemblyMinutesFields = ['asmDate','asmTime','asmPlace','asmPresident','asmSecretary','asmAttendees','asmQuorum','asmAgenda','asmLiteraryDecision','asmFinancialDecision','asmProgram','asmBudget','asmVotes','asmOther','asmClosing'];
+  const assemblyMinutesKey = 'sml_ordinary_general_assembly_2026_2027';
+  function assemblyMinutesData() {
+    const data={season:'2026/2027'};
+    assemblyMinutesFields.forEach(id=>{const el=$(id);data[id]=el?el.value.trim():'';});
+    return data;
+  }
+  function renderAssemblyMinutesPreview(data=assemblyMinutesData()) {
+    const sections=[
+      ['أولاً: الحضور والنصاب القانوني',data.asmAttendees],
+      ['ثانياً: التحقق من النصاب القانوني',data.asmQuorum],
+      ['ثالثاً: جدول الأعمال',data.asmAgenda],
+      ['رابعاً: المصادقة على التقرير الأدبي السنوي',data.asmLiteraryDecision],
+      ['خامساً: المصادقة على التقرير المالي السنوي',data.asmFinancialDecision],
+      ['سادساً: برنامج العمل للموسم المقبل',data.asmProgram],
+      ['سابعاً: الميزانية التقديرية',data.asmBudget],
+      ['ثامناً: نتائج التصويت',data.asmVotes],
+      ['تاسعاً: مداولات ومسائل مختلفة',data.asmOther],
+      ['عاشراً: اختتام الجلسة',data.asmClosing]
+    ];
+    $('assemblyMinutesPreview').innerHTML='<h2>محضر اجتماع الجمعية العامة العادية</h2><h3>الأكاديمية الرياضية مدينة الأخضرية (SML)</h3><p class="center">الموسم الرياضي 2026/2027</p>'+
+      '<p>بتاريخ: '+esc(data.asmDate||'....................')+'، على الساعة: '+esc(data.asmTime||'........')+'، بمقر/مكان: '+esc(data.asmPlace||'................................')+'</p>'+
+      '<p>رئيس الجلسة: '+esc(data.asmPresident||'........................')+'　|　كاتب الجلسة: '+esc(data.asmSecretary||'........................')+'</p>'+
+      sections.map(s=>'<h4>'+esc(s[0])+'</h4><p style="white-space:pre-wrap">'+esc(s[1]||'لم يتم إدخال معلومات في هذا القسم بعد.')+'</p>').join('')+
+      '<p>حرر هذا المحضر بمدينة الأخضرية بتاريخ: '+esc(data.asmDate||'....../....../..........')+'</p>'+
+      '<div class="signatures"><span>كاتب الجلسة<br>الإمضاء</span><span>رئيس الجلسة<br>الإمضاء والختم</span><span>الأعضاء الحاضرون<br>الإمضاءات</span></div>';
+  }
+  function saveAssemblyMinutes(showMessage=true) {
+    const data=assemblyMinutesData();
+    try { localStorage.setItem(assemblyMinutesKey,JSON.stringify(data)); }
+    catch(error) { if(showMessage) msg('assemblyMinutesMsg','تعذر حفظ المحضر في هذا المتصفح.','danger'); return false; }
+    renderAssemblyMinutesPreview(data);
+    if(showMessage) msg('assemblyMinutesMsg','تم حفظ محضر الجمعية العامة العادية على هذا الجهاز.','success');
+    return true;
+  }
+  function loadAssemblyMinutes() {
+    try {
+      const saved=JSON.parse(localStorage.getItem(assemblyMinutesKey)||'null');
+      if(saved) assemblyMinutesFields.forEach(id=>{if(saved[id]!==undefined && $(id)) $(id).value=saved[id];});
+    } catch(error) {}
+    renderAssemblyMinutesPreview();
+  }
+  $('saveAssemblyMinutes').onclick=()=>saveAssemblyMinutes(true);
+  assemblyMinutesFields.forEach(id=>$(id).addEventListener('input',()=>renderAssemblyMinutesPreview()));
+  $('printAssemblyMinutes').onclick=()=>{
+    saveAssemblyMinutes(false);
+    const w=window.open('','_blank');
+    if(!w){msg('assemblyMinutesMsg','يرجى السماح بالنوافذ المنبثقة للطباعة.','danger');return;}
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>محضر الجمعية العامة العادية SML 2026/2027</title><style>body{font:13px Tahoma,Arial,sans-serif;margin:18mm;direction:rtl;line-height:1.8}h2,h3,.center{text-align:center}h4{margin:18px 0 5px}.signatures{display:flex;justify-content:space-between;text-align:center;margin-top:50px}.signatures span{min-width:28%}@page{size:A4;margin:16mm}</style></head><body>'+ $('assemblyMinutesPreview').innerHTML+'<script>window.onload=()=>window.print()<\\/script></body></html>');
+    w.document.close();
+  };
+  $('exportAssemblyMinutesDocx').onclick=async()=>{
+    if(!window.docx){msg('assemblyMinutesMsg','مكتبة Word غير متاحة حالياً.','danger');return;}
+    saveAssemblyMinutes(false);
+    const data=assemblyMinutesData();
+    const {Document,Packer,Paragraph}=docx;
+    const p=(value,bold=false)=>new Paragraph({text:String(value||''),bidirectional:true,alignment:'right',bold});
+    const children=[
+      p('الأكاديمية الرياضية مدينة الأخضرية (SML)',true),
+      p('محضر اجتماع الجمعية العامة العادية – الموسم الرياضي 2026/2027',true),
+      p('تاريخ الاجتماع: '+(data.asmDate||'....................')+'　الساعة: '+(data.asmTime||'........')+'　المكان: '+(data.asmPlace||'....................')),
+      p('رئيس الجلسة: '+(data.asmPresident||'....................')+'　كاتب الجلسة: '+(data.asmSecretary||'....................'))
+    ];
+    const sections=[
+      ['أولاً: الحضور والنصاب القانوني',data.asmAttendees],
+      ['ثانياً: التحقق من النصاب القانوني',data.asmQuorum],
+      ['ثالثاً: جدول الأعمال',data.asmAgenda],
+      ['رابعاً: المصادقة على التقرير الأدبي السنوي',data.asmLiteraryDecision],
+      ['خامساً: المصادقة على التقرير المالي السنوي',data.asmFinancialDecision],
+      ['سادساً: برنامج العمل للموسم المقبل',data.asmProgram],
+      ['سابعاً: الميزانية التقديرية',data.asmBudget],
+      ['ثامناً: نتائج التصويت',data.asmVotes],
+      ['تاسعاً: مداولات ومسائل مختلفة',data.asmOther],
+      ['عاشراً: اختتام الجلسة',data.asmClosing]
+    ];
+    sections.forEach(s=>{children.push(p(s[0],true));children.push(p(s[1]||'لم يتم إدخال معلومات في هذا القسم بعد.'));});
+    children.push(p('حرر بمدينة الأخضرية بتاريخ: '+(data.asmDate||'....../....../..........')));
+    children.push(p('كاتب الجلسة: الإمضاء　　 رئيس الجلسة: الإمضاء والختم　　 الأعضاء الحاضرون: الإمضاءات'));
+    const doc=new Document({sections:[{children}]});
+    saveBlob(await Packer.toBlob(doc),'محضر_الجمعية_العامة_العادية_SML_2026-2027.docx');
+    msg('assemblyMinutesMsg','تم إنشاء ملف Word لمحضر الجمعية العامة.','success');
+  };
+
   function saveBlob(blob,name) { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
 
   if (setup()) {
