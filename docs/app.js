@@ -413,7 +413,7 @@ $('loginBtn').onclick = async () => {
 
   $('showBilanActif').onclick = renderBilanActif;
   $('exportBilanActifXlsx').onclick = () => {
-    const rows = bilanActifRows();
+    const rows = selectedActifRows();
     if (!rows.length) { msg('reportMsg','Aucun solde actif à présenter pour cet exercice.','danger'); return; }
     downloadXlsx('Bilan_Actif_SML', rows, 'Bilan Actif');
   };
@@ -427,6 +427,33 @@ $('loginBtn').onclick = async () => {
     const d = new Document({sections:[{children:[new Paragraph({text:'ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)',heading:1}),new Paragraph({text:'BILAN — ACTIF',heading:2}),new Paragraph('Exercice '+$('reportYear').value+' – Situation au 31/12/'+$('reportYear').value),table]}]});
     saveBlob(await Packer.toBlob(d),'Bilan_Actif_SML_'+$('reportYear').value+'.docx');
   };
+  function groupFinancialRows(rows, selectorId, amountField) {
+    const digits = $(selectorId)?.value;
+    if (digits !== '3') return rows;
+    const result = [], groups = new Map();
+    for (const row of rows) {
+      const code = String(row.Compte || '').trim();
+      const amount = row[amountField];
+      if (!code || amount === null || amount === undefined || !/^\\d+$/.test(code)) {
+        result.push(row);
+        continue;
+      }
+      const prefix = code.slice(0, 3);
+      const category = String(row.Rubrique || '');
+      const key = prefix + '|' + category;
+      if (!groups.has(key)) {
+        const grouped = {...row, Compte:prefix, Désignation:'Regroupement des comptes ' + prefix, [amountField]:0};
+        groups.set(key, grouped);
+        result.push(grouped);
+      }
+      groups.get(key)[amountField] += Number(amount || 0);
+    }
+    return result;
+  }
+  function selectedActifRows() { return groupFinancialRows(bilanActifRows(), 'actifGrouping', 'Solde_DA'); }
+  function selectedPassifRows() { return groupFinancialRows(bilanPassifRows(), 'passifGrouping', 'Montant_DA'); }
+  function selectedResultatRows() { return groupFinancialRows(compteResultatRows(), 'resultatGrouping', 'Montant_DA'); }
+
   function bilanActifRows() {
     const year = $('reportYear').value;
     const cutoff = year + '-12-31';
@@ -460,7 +487,7 @@ $('loginBtn').onclick = async () => {
     ];
   }
   function renderBilanActif() {
-    const rows=bilanActifRows();
+    const rows=selectedActifRows();
     $('bilanActifResult').innerHTML='<div class="scroll"><table><thead><tr><th>Compte</th><th>Désignation</th><th>Solde (DA)</th></tr></thead><tbody>'+rows.map(r=>`<tr><td>${esc(r.Compte)}</td><td>${esc(r.Désignation)}</td><td>${r.Solde_DA===null?'':money(r.Solde_DA)}</td></tr>`).join('')+'</tbody></table></div>';
     msg('reportMsg','Bilan Actif calculé à partir des écritures validées jusqu’au 31/12/'+$('reportYear').value+'. Les soldes créditeurs éventuels sur comptes d’actif doivent être analysés.','success');
   }
@@ -553,11 +580,11 @@ $('loginBtn').onclick = async () => {
   }
   function renderBilanPassif(){
     const year=$('reportYear')?.value || String(new Date().getFullYear());
-    return runFinancialReport('bilanPassifResult','BILAN – PASSIF',bilanPassifRows,'Bilan Passif calculé pour l’exercice '+year+'. Vérifier le rapprochement avec le modèle Excel source avant validation.');
+    return runFinancialReport('bilanPassifResult','BILAN – PASSIF',selectedPassifRows,'Bilan Passif calculé pour l’exercice '+year+'. Vérifier le rapprochement avec le modèle Excel source avant validation.');
   }
   function renderCompteResultat(){
     const year=$('reportYear')?.value || String(new Date().getFullYear());
-    return runFinancialReport('compteResultatResult','COMPTE DE RÉSULTAT',compteResultatRows,'Compte de Résultat calculé pour l’exercice '+year+'.');
+    return runFinancialReport('compteResultatResult','COMPTE DE RÉSULTAT',selectedResultatRows,'Compte de Résultat calculé pour l’exercice '+year+'.');
   }
   function financialExportRows(rows){return rows.map(r=>({Compte:r.Compte||'',Rubrique:r.Désignation||r.Rubrique||'',Montant_DA:r.Montant_DA===null?'':r.Montant_DA}));}
   function exportFinancialXlsx(file,rows,sheet){if(!rows.length){msg('reportMsg','Aucune donnée à exporter.','danger');return;}downloadXlsx(file,financialExportRows(rows),sheet);}
@@ -577,15 +604,15 @@ $('loginBtn').onclick = async () => {
   }
   const passifButton = $('showBilanPassif');
   if (passifButton) { passifButton.type = 'button'; passifButton.addEventListener('click', ev => { ev.preventDefault(); renderBilanPassif(); }); }
-  $('exportBilanPassifXlsx').onclick=()=>exportFinancialXlsx('Bilan_Passif_SML',bilanPassifRows(),'Bilan Passif');
-  $('exportBilanPassifDocx').onclick=()=>exportFinancialDocx('Bilan_Passif_SML','BILAN – PASSIF',bilanPassifRows());
-  $('printBilanPassif').onclick=()=>printFinancial('BILAN – PASSIF',bilanPassifRows());
+  $('exportBilanPassifXlsx').onclick=()=>exportFinancialXlsx('Bilan_Passif_SML',selectedPassifRows(),'Bilan Passif');
+  $('exportBilanPassifDocx').onclick=()=>exportFinancialDocx('Bilan_Passif_SML','BILAN – PASSIF',selectedPassifRows());
+  $('printBilanPassif').onclick=()=>printFinancial('BILAN – PASSIF',selectedPassifRows());
   const resultButton = $('showCompteResultat');
   if (resultButton) { resultButton.type = 'button'; resultButton.addEventListener('click', ev => { ev.preventDefault(); renderCompteResultat(); }); }
-  $('exportCompteResultatXlsx').onclick=()=>exportFinancialXlsx('Compte_Resultat_SML',compteResultatRows(),'Compte de Résultat');
-  $('exportCompteResultatDocx').onclick=()=>exportFinancialDocx('Compte_Resultat_SML','COMPTE DE RÉSULTAT',compteResultatRows());
+  $('exportCompteResultatXlsx').onclick=()=>exportFinancialXlsx('Compte_Resultat_SML',selectedResultatRows(),'Compte de Résultat');
+  $('exportCompteResultatDocx').onclick=()=>exportFinancialDocx('Compte_Resultat_SML','COMPTE DE RÉSULTAT',selectedResultatRows());
   $('printCompteResultat').onclick=()=>printFinancial('COMPTE DE RÉSULTAT',compteResultatRows());
-  $('printBilanActif').onclick=()=>printFinancial('BILAN – ACTIF',bilanActifRows().map(r=>({Compte:r.Compte,Désignation:r.Désignation,Montant_DA:r.Solde_DA})));
+  $('printBilanActif').onclick=()=>printFinancial('BILAN – ACTIF',selectedActifRows().map(r=>({Compte:r.Compte,Désignation:r.Désignation,Montant_DA:r.Solde_DA})));
 
   function saveBlob(blob,name) { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
 
