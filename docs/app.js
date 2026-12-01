@@ -764,7 +764,7 @@ $('loginBtn').onclick = async () => {
     const {Document,Packer,Paragraph,Table,TableRow,TableCell,WidthType}=docx;
     const p=(value,bold=false)=>new Paragraph({text:String(value),bidirectional:true,alignment:'right',bold});
     const makeTable=section=>{
-      const all=[section.headers,...(section.rows.length?section.rows:[['','لا توجد بيانات مسجلة','0,00']])];
+      const all=[section.headers,...(section.rows.length?section.rows:[section.headers.map((_,i)=>i===1?'لا توجد بيانات مسجلة':'')])];
       return new Table({bidi:true,width:{size:100,type:WidthType.PERCENTAGE},rows:all.map((row,index)=>new TableRow({children:row.map(value=>new TableCell({children:[p(value,index===0)]}))}))});
     };
     const children=[
