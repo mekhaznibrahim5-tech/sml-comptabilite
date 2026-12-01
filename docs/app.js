@@ -611,7 +611,7 @@ $('loginBtn').onclick = async () => {
   if (resultButton) { resultButton.type = 'button'; resultButton.addEventListener('click', ev => { ev.preventDefault(); renderCompteResultat(); }); }
   $('exportCompteResultatXlsx').onclick=()=>exportFinancialXlsx('Compte_Resultat_SML',selectedResultatRows(),'Compte de Résultat');
   $('exportCompteResultatDocx').onclick=()=>exportFinancialDocx('Compte_Resultat_SML','COMPTE DE RÉSULTAT',selectedResultatRows());
-  $('printCompteResultat').onclick=()=>printFinancial('COMPTE DE RÉSULTAT',compteResultatRows());
+  $('printCompteResultat').onclick=()=>printFinancial('COMPTE DE RÉSULTAT',selectedResultatRows());
   $('printBilanActif').onclick=()=>printFinancial('BILAN – ACTIF',selectedActifRows().map(r=>({Compte:r.Compte,Désignation:r.Désignation,Montant_DA:r.Solde_DA})));
 
   function saveBlob(blob,name) { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
