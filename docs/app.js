@@ -82,9 +82,37 @@ $('loginBtn').onclick = async () => {
     const { data, error } = await sb.from('journal').select('id,date_operation,piece,libelle,compte_debit,compte_credit,montant,observation,origine,statut,created_by,validated_by,validated_at').order('date_operation', { ascending: false }).limit(5000);
     if (error) { msg('entryMsg', 'Chargement du journal : ' + error.message, 'danger'); entries = []; return; }
     entries = data || [];
-    $('entries').innerHTML = entries.map(e => `<tr><td>${esc(e.date_operation)}</td><td>${esc(e.piece)}</td><td>${esc(e.libelle)}</td><td>${esc(e.compte_debit)}</td><td>${esc(e.compte_credit)}</td><td>${money(e.montant)}</td><td>${esc(e.statut)}</td><td>${e.statut === 'brouillon' ? `<button type="button" class="secondary" data-edit="${esc(e.id)}">Modifier</button> <button type="button" class="secondary" data-valid="${esc(e.id)}">Valider</button>` : '<span class="muted">Écriture validée – non modifiable</span>'}</td></tr>`).join('');
+    $('entries').innerHTML = entries.map(e => `<tr><td>${esc(e.date_operation)}</td><td>${esc(e.piece)}</td><td>${esc(e.libelle)}</td><td>${esc(e.compte_debit)}</td><td>${esc(e.compte_credit)}</td><td>${money(e.montant)}</td><td>${esc(e.statut)}</td><td>${e.statut === 'brouillon' ? `<button type="button" class="secondary" data-edit="${esc(e.id)}">Modifier</button> <button type="button" class="secondary" data-valid="${esc(e.id)}">Valider</button> <button type="button" class="danger" data-delete="${esc(e.id)}">Supprimer</button>` : '<span class="muted">Écriture validée – non modifiable ni supprimable</span>'}</td></tr>`).join('');
     document.querySelectorAll('[data-valid]').forEach(b => b.onclick = () => validateEntry(b.dataset.valid));
     document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editEntry(b.dataset.edit));
+    document.querySelectorAll('[data-delete]').forEach(b => b.onclick = () => deleteEntry(b.dataset.delete));
+  }
+
+  async function deleteEntry(id) {
+    const entry = entries.find(e => e.id === id);
+    if (!entry || entry.statut !== 'brouillon') {
+      msg('entryMsg', 'Seules les écritures en brouillon peuvent être supprimées.', 'danger');
+      return;
+    }
+    if (!confirm(`Confirmer la suppression du brouillon « ${entry.libelle} » (pièce ${entry.piece}) ? Cette action est définitive.`)) return;
+    const { data, error } = await sb.from('journal').delete().eq('id', id).eq('statut', 'brouillon').select('id').maybeSingle();
+    if (error) {
+      msg('entryMsg', 'Suppression impossible : ' + error.message, 'danger');
+      return;
+    }
+    if (!data) {
+      msg('entryMsg', 'Aucune suppression effectuée : le brouillon a peut-être été validé entre-temps.', 'danger');
+      await loadEntries();
+      return;
+    }
+    if (editingEntryId === id) {
+      editingEntryId = null;
+      $('entryForm').reset();
+      $('entrySubmitBtn').textContent = 'Enregistrer en brouillon';
+      $('cancelEditBtn').hidden = true;
+    }
+    msg('entryMsg', 'Brouillon supprimé avec succès.', 'success');
+    await loadEntries();
   }
 
   async function getOpenPeriod(date) {
