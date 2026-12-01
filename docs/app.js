@@ -442,7 +442,8 @@ $('loginBtn').onclick = async () => {
       const category = String(row.Rubrique || '');
       const key = prefix + '|' + category;
       if (!groups.has(key)) {
-        const grouped = {...row, Compte:prefix, Désignation:'Regroupement des comptes ' + prefix, [amountField]:0};
+        const accountingLabels = {'218':'Autres immobilisations corporelles'};
+        const grouped = {...row, Compte:prefix, Désignation:accountingLabels[prefix] || ('Regroupement des comptes ' + prefix), [amountField]:0};
         groups.set(key, grouped);
         result.push(grouped);
       }
