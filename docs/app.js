@@ -82,8 +82,9 @@ $('loginBtn').onclick = async () => {
     const { data, error } = await sb.from('journal').select('id,date_operation,piece,libelle,compte_debit,compte_credit,montant,observation,origine,statut,created_by,validated_by,validated_at').order('date_operation', { ascending: false }).limit(5000);
     if (error) { msg('entryMsg', 'Chargement du journal : ' + error.message, 'danger'); entries = []; return; }
     entries = data || [];
-    $('entries').innerHTML = entries.map(e => `<tr><td>${esc(e.date_operation)}</td><td>${esc(e.piece)}</td><td>${esc(e.libelle)}</td><td>${esc(e.compte_debit)}</td><td>${esc(e.compte_credit)}</td><td>${money(e.montant)}</td><td>${esc(e.statut)}</td><td>${e.statut === 'brouillon' ? `<button class="secondary" data-valid="${esc(e.id)}">Valider</button>` : ''}</td></tr>`).join('');
+    $('entries').innerHTML = entries.map(e => `<tr><td>${esc(e.date_operation)}</td><td>${esc(e.piece)}</td><td>${esc(e.libelle)}</td><td>${esc(e.compte_debit)}</td><td>${esc(e.compte_credit)}</td><td>${money(e.montant)}</td><td>${esc(e.statut)}</td><td>${e.statut === 'brouillon' ? `<button type="button" class="secondary" data-edit="${esc(e.id)}">Modifier</button> <button type="button" class="secondary" data-valid="${esc(e.id)}">Valider</button>` : '<span class="muted">Écriture validée – non modifiable</span>'}</td></tr>`).join('');
     document.querySelectorAll('[data-valid]').forEach(b => b.onclick = () => validateEntry(b.dataset.valid));
+    document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editEntry(b.dataset.edit));
   }
 
   async function getOpenPeriod(date) {
@@ -101,12 +102,55 @@ $('loginBtn').onclick = async () => {
     let period;
     try { period = await getOpenPeriod(f.get('date_ecriture')); } catch (e) { msg('entryMsg', 'Vérification de la période impossible : ' + e.message, 'danger'); return; }
     if (!period) { msg('entryMsg', 'Aucune période comptable ouverte ne couvre cette date. Vérifiez la table periodes.', 'danger'); return; }
-    const row = { date_operation: f.get('date_ecriture'), piece: f.get('numero_piece'), libelle: f.get('libelle'), compte_debit: debit, compte_credit: credit, montant: amount, observation: f.get('observation') || null, origine: 'manuelle', statut: 'brouillon', created_by: session.user.id };
-    const { error } = await sb.from('journal').insert(row);
-    if (error) { msg('entryMsg', 'Enregistrement impossible : ' + error.message, 'danger'); return; }
-    ev.target.reset(); ev.target.elements.date_ecriture.value = today;
-    msg('entryMsg', 'Écriture enregistrée en brouillon dans le journal.', 'success');
+    const row = { date_operation: f.get('date_ecriture'), piece: f.get('numero_piece'), libelle: f.get('libelle'), compte_debit: debit, compte_credit: credit, montant: amount, observation: f.get('observation') || null };
+    if (editingEntryId) {
+      const id = editingEntryId;
+      const { data, error } = await sb.from('journal').update(row).eq('id', id).eq('statut', 'brouillon').select('id').maybeSingle();
+      if (error) { msg('entryMsg', 'Modification impossible : ' + error.message, 'danger'); return; }
+      if (!data) { msg('entryMsg', 'Modification refusée : le brouillon n’existe plus ou a déjà été validé. Rechargez le journal.', 'danger'); return; }
+      editingEntryId = null;
+      $('entrySubmitBtn').textContent = 'Enregistrer en brouillon';
+      $('cancelEditBtn').hidden = true;
+      ev.target.reset(); ev.target.elements.date_ecriture.value = today;
+      msg('entryMsg', 'Brouillon modifié avec succès.', 'success');
+    } else {
+      const insertRow = { ...row, origine: 'manuelle', statut: 'brouillon', created_by: session.user.id };
+      const { error } = await sb.from('journal').insert(insertRow);
+      if (error) { msg('entryMsg', 'Enregistrement impossible : ' + error.message, 'danger'); return; }
+      ev.target.reset(); ev.target.elements.date_ecriture.value = today;
+      msg('entryMsg', 'Écriture enregistrée en brouillon dans le journal.', 'success');
+    }
     await loadEntries(); fillYears(); updateDashboard();
+  };
+
+  function editEntry(id) {
+    const entry = entries.find(e => String(e.id) === String(id));
+    if (!entry || entry.statut !== 'brouillon') {
+      msg('entryMsg', 'Seules les écritures en brouillon peuvent être modifiées.', 'danger');
+      return;
+    }
+    const form = $('entryForm');
+    editingEntryId = entry.id;
+    form.elements.date_ecriture.value = entry.date_operation || '';
+    form.elements.numero_piece.value = entry.piece || '';
+    form.elements.libelle.value = entry.libelle || '';
+    form.elements.debit.value = String(entry.compte_debit || '');
+    form.elements.credit.value = String(entry.compte_credit || '');
+    form.elements.montant.value = entry.montant ?? '';
+    form.elements.observation.value = entry.observation || '';
+    $('entrySubmitBtn').textContent = 'Enregistrer les modifications';
+    $('cancelEditBtn').hidden = false;
+    msg('entryMsg', 'Modification du brouillon – vérifiez les informations puis enregistrez.', 'success');
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  $('cancelEditBtn').onclick = () => {
+    editingEntryId = null;
+    $('entryForm').reset();
+    $('entryForm').elements.date_ecriture.value = today;
+    $('entrySubmitBtn').textContent = 'Enregistrer en brouillon';
+    $('cancelEditBtn').hidden = true;
+    msg('entryMsg', 'Modification annulée. Le brouillon initial est conservé.', '');
   };
 
   async function validateEntry(id) {
