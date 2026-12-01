@@ -784,6 +784,83 @@ $('loginBtn').onclick = async () => {
     const doc=new Document({sections:[{properties:{page:{size:{orientation:'landscape'}}},children}]});
     saveBlob(await Packer.toBlob(doc),'التقرير_المالي_المفصل_SML_'+data.year+'.docx');
   };
+  const literaryReportFields = ['litPlayers','litCoaches','litCategories','litIntro','litTraining','litCompetitions','litAchievements','litSupervision','litSocial','litDifficulties','litNextPlan','litNotes'];
+  const literaryReportKey = 'sml_literary_report_2026_2027';
+  function literaryReportData() {
+    const data={season:'2026/2027'};
+    literaryReportFields.forEach(id=>{const el=$(id);data[id]=el?el.value.trim():'';});
+    return data;
+  }
+  function saveLiteraryReport(showMessage=true) {
+    const data=literaryReportData();
+    try { localStorage.setItem(literaryReportKey,JSON.stringify(data)); }
+    catch(error) { if(showMessage) msg('literaryReportMsg','تعذر حفظ التقرير في هذا المتصفح.','danger'); return false; }
+    renderLiteraryReportPreview(data);
+    if(showMessage) msg('literaryReportMsg','تم حفظ التقرير الأدبي للموسم الرياضي 2026/2027 على هذا الجهاز.','success');
+    return true;
+  }
+  function renderLiteraryReportPreview(data=literaryReportData()) {
+    const sections=[
+      ['أولاً: تقديم النادي وأهدافه',data.litIntro],
+      ['ثانياً: حصيلة النشاط الرياضي والتدريبات',data.litTraining],
+      ['ثالثاً: المشاركات في المنافسات والدورات',data.litCompetitions],
+      ['رابعاً: النتائج والإنجازات الرياضية',data.litAchievements],
+      ['خامساً: التأطير الفني والتربوي',data.litSupervision],
+      ['سادساً: النشاطات الاجتماعية والتربوية',data.litSocial],
+      ['سابعاً: الصعوبات والنقائص',data.litDifficulties],
+      ['ثامناً: برنامج العمل للموسم المقبل',data.litNextPlan],
+      ['ملاحظات إضافية',data.litNotes]
+    ];
+    $('literaryReportPreview').innerHTML='<h2>التقرير الأدبي السنوي</h2><h3>الأكاديمية الرياضية مدينة الأخضرية (SML)</h3><p class="center">الموسم الرياضي 2026/2027</p>'+
+      '<p>عدد اللاعبين والمنخرطين: '+esc(data.litPlayers||'غير محدد')+'　|　عدد المؤطرين: '+esc(data.litCoaches||'غير محدد')+'　|　الفئات: '+esc(data.litCategories||'غير محدد')+'</p>'+
+      sections.map(s=>'<h4>'+esc(s[0])+'</h4><p style="white-space:pre-wrap">'+esc(s[1]||'لم يتم إدخال معلومات في هذا القسم بعد.')+'</p>').join('')+
+      '<p>حرر بمدينة الأخضرية بتاريخ: ....../....../..........</p><div class="signatures"><span>الأمين العام<br>الإمضاء</span><span>رئيس النادي<br>الإمضاء والختم</span><span>الجمعية العامة<br>المصادقة</span></div>';
+  }
+  function loadLiteraryReport() {
+    try {
+      const saved=JSON.parse(localStorage.getItem(literaryReportKey)||'null');
+      if(saved) literaryReportFields.forEach(id=>{if(saved[id]!==undefined && $(id)) $(id).value=saved[id];});
+    } catch(error) {}
+    renderLiteraryReportPreview();
+  }
+  $('saveLiteraryReport').onclick=()=>saveLiteraryReport(true);
+  literaryReportFields.forEach(id=>$(id).addEventListener('input',()=>renderLiteraryReportPreview()));
+  $('printLiteraryReport').onclick=()=>{
+    saveLiteraryReport(false);
+    const w=window.open('','_blank');
+    if(!w){msg('literaryReportMsg','يرجى السماح بالنوافذ المنبثقة للطباعة.','danger');return;}
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>التقرير الأدبي SML 2026/2027</title><style>body{font:13px Tahoma,Arial,sans-serif;margin:18mm;direction:rtl;line-height:1.8}h2,h3,.center{text-align:center}h4{margin:18px 0 5px}.signatures{display:flex;justify-content:space-between;text-align:center;margin-top:50px}.signatures span{min-width:28%}@page{size:A4;margin:16mm}</style></head><body>'+ $('literaryReportPreview').innerHTML+'<script>window.onload=()=>window.print()<\\/script></body></html>');
+    w.document.close();
+  };
+  $('exportLiteraryReportDocx').onclick=async()=>{
+    if(!window.docx){msg('literaryReportMsg','مكتبة Word غير متاحة حالياً.','danger');return;}
+    saveLiteraryReport(false);
+    const data=literaryReportData();
+    const {Document,Packer,Paragraph}=docx;
+    const p=(value,bold=false)=>new Paragraph({text:String(value||''),bidirectional:true,alignment:'right',bold});
+    const children=[
+      p('الأكاديمية الرياضية مدينة الأخضرية (SML)',true),
+      p('التقرير الأدبي السنوي – الموسم الرياضي 2026/2027',true),
+      p('عدد اللاعبين والمنخرطين: '+(data.litPlayers||'غير محدد')+' | عدد المؤطرين: '+(data.litCoaches||'غير محدد')+' | الفئات: '+(data.litCategories||'غير محدد'))
+    ];
+    const sections=[
+      ['أولاً: تقديم النادي وأهدافه',data.litIntro],
+      ['ثانياً: حصيلة النشاط الرياضي والتدريبات',data.litTraining],
+      ['ثالثاً: المشاركات في المنافسات والدورات',data.litCompetitions],
+      ['رابعاً: النتائج والإنجازات الرياضية',data.litAchievements],
+      ['خامساً: التأطير الفني والتربوي',data.litSupervision],
+      ['سادساً: النشاطات الاجتماعية والتربوية',data.litSocial],
+      ['سابعاً: الصعوبات والنقائص',data.litDifficulties],
+      ['ثامناً: برنامج العمل للموسم المقبل',data.litNextPlan],
+      ['ملاحظات إضافية',data.litNotes]
+    ];
+    sections.forEach(s=>{children.push(p(s[0],true));children.push(p(s[1]||'لم يتم إدخال معلومات في هذا القسم بعد.'));});
+    children.push(p('حرر بمدينة الأخضرية بتاريخ: ....../....../..........'));
+    children.push(p('الأمين العام: الإمضاء　　 رئيس النادي: الإمضاء والختم　　 الجمعية العامة: المصادقة'));
+    const doc=new Document({sections:[{children}]});
+    saveBlob(await Packer.toBlob(doc),'التقرير_الأدبي_SML_2026-2027.docx');
+    msg('literaryReportMsg','تم إنشاء ملف Word للتقرير الأدبي.','success');
+  };
   function saveBlob(blob,name) { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
 
   if (setup()) {
