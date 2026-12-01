@@ -672,8 +672,12 @@ $('loginBtn').onclick = async () => {
     const closingTreasury = classBalance(closing,'5','debit')-classBalance(closing,'5','credit');
     const receivables = classBalance(closing,'4','debit');
     const payables = classBalance(closing,'4','credit');
+    const totalAssets=(bilanActifRows().find(r=>r.Désignation==='TOTAL GÉNÉRAL ACTIF')||{}).Solde_DA||0;
+    const passifRows=bilanPassifRows();
+    const totalLiabilities=(passifRows.find(r=>r.Désignation==='TOTAL GÉNÉRAL PASSIF')||{}).Montant_DA||0;
     return {year, revenue, expenses, totalRevenue:sum(revenue), totalExpenses:sum(expenses),
       result:sum(revenue)-sum(expenses), openingTreasury, closingTreasury, receivables, payables,
+      totalAssets,totalLiabilities,balanceDifference:totalLiabilities-totalAssets,
       validatedCount:period.length};
   }
   function arabicReportRows(data) {
@@ -684,7 +688,10 @@ $('loginBtn').onclick = async () => {
       [data.result>=0?'الفائض المالي للسنة':'العجز المالي للسنة', Math.abs(data.result)],
       ['الرصيد الختامي للخزينة في 31/12/'+data.year, data.closingTreasury],
       ['إجمالي مستحقات النادي لدى الغير', data.receivables],
-      ['إجمالي ديون والتزامات النادي', data.payables]
+      ['إجمالي ديون والتزامات النادي', data.payables],
+      ['إجمالي الأصول (مجموع الميزانية - الأصول)', data.totalAssets],
+      ['إجمالي الخصوم (مجموع الميزانية - الخصوم)', data.totalLiabilities],
+      ['فرق التوازن بين الأصول والخصوم', data.balanceDifference]
     ];
     return rows;
   }
