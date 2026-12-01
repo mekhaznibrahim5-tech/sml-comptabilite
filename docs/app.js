@@ -51,7 +51,7 @@ $('loginBtn').onclick = async () => {
 };
   async function enter() {
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
-    $('userLabel').textContent = session?.user?.email || 'Utilisateur';
+    $('userLabel').textContent = 'SML Comptabilité';
     await loadAll();
   }
 
