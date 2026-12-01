@@ -419,7 +419,7 @@ $('loginBtn').onclick = async () => {
   };
   $('exportBilanActifDocx').onclick = async () => {
     if (!window.docx) { msg('reportMsg','La bibliothèque Word n’est pas chargée.','danger'); return; }
-    const rows = bilanActifRows();
+    const rows = selectedActifRows();
     const { Document, Packer, Paragraph, Table, TableRow, TableCell, WidthType } = docx;
     const cells = rows.map(r => [r.Compte,r.Désignation,money(r.Solde_DA)].map(v => new TableCell({children:[new Paragraph(String(v ?? ''))]})));
     const head = ['Compte','Désignation','Solde (DA)'].map(v => new TableCell({children:[new Paragraph({text:v,bold:true})]}));
@@ -434,7 +434,7 @@ $('loginBtn').onclick = async () => {
     for (const row of rows) {
       const code = String(row.Compte || '').trim();
       const amount = row[amountField];
-      if (!code || amount === null || amount === undefined || !/^\\d+$/.test(code)) {
+      if (!code || amount === null || amount === undefined || !/^\d+$/.test(code)) {
         result.push(row);
         continue;
       }
