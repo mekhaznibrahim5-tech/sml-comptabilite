@@ -33,6 +33,42 @@
 <div id="literaryReportMsg" class="msg">التقرير قابل للتعديل. احفظ التغييرات قبل مغادرة الصفحة.</div>
 <div id="literaryReportPreview" class="arabic-report" dir="rtl"></div>
 </div>
+
+<div class="panel" id="assemblyMinutesPanel" style="margin-top:18px">
+<h2>محضر الجمعية العامة العادية – الموسم الرياضي 2026/2027</h2>
+<p class="muted">وثيقة مستقلة عن التقريرين الأدبي والمالي. أدخل البيانات الفعلية للجلسة ونتائج التصويت قبل الحفظ أو الطباعة أو التصدير إلى Word.</p>
+<div class="row">
+<div class="field"><label>تاريخ الاجتماع</label><input id="asmDate" type="date"></div>
+<div class="field"><label>الساعة</label><input id="asmTime" type="time"></div>
+<div class="field"><label>مكان الانعقاد</label><input id="asmPlace" type="text" placeholder="مقر النادي أو مكان الاجتماع"></div>
+</div>
+<div class="row" style="margin-top:10px">
+<div class="field"><label>رئيس الجلسة</label><input id="asmPresident" type="text"></div>
+<div class="field"><label>كاتب الجلسة</label><input id="asmSecretary" type="text"></div>
+</div>
+<div class="field" style="margin-top:10px"><label>الأعضاء الحاضرون / قائمة الحضور</label><textarea id="asmAttendees" rows="3" placeholder="أسماء الأعضاء الحاضرين أو الإشارة إلى قائمة حضور مرفقة..."></textarea></div>
+<div class="field" style="margin-top:10px"><label>النصاب القانوني والتحقق منه</label><textarea id="asmQuorum" rows="2" placeholder="عدد الأعضاء المسجلين، عدد الحاضرين، وكيفية التحقق من النصاب وفق القانون الأساسي..."></textarea></div>
+<div class="field" style="margin-top:10px"><label>جدول الأعمال</label><textarea id="asmAgenda" rows="4">1. عرض التقرير الأدبي السنوي 2026/2027 ومناقشته.
+2. عرض التقرير المالي السنوي 2026/2027 ومناقشته.
+3. عرض برنامج العمل للموسم المقبل.
+4. عرض الميزانية التقديرية والمصادقة عليها.
+5. مسائل مختلفة.</textarea></div>
+<div class="field" style="margin-top:10px"><label>قرار المصادقة على التقرير الأدبي</label><textarea id="asmLiteraryDecision" rows="2" placeholder="المصادقة / التأجيل / التحفظات، مع نتيجة التصويت..."></textarea></div>
+<div class="field" style="margin-top:10px"><label>قرار المصادقة على التقرير المالي</label><textarea id="asmFinancialDecision" rows="2" placeholder="المصادقة / التأجيل / التحفظات، مع نتيجة التصويت..."></textarea></div>
+<div class="field" style="margin-top:10px"><label>برنامج العمل المعتمد</label><textarea id="asmProgram" rows="3" placeholder="أهم الأهداف والأنشطة المعتمدة للموسم المقبل..."></textarea></div>
+<div class="field" style="margin-top:10px"><label>الميزانية التقديرية المعتمدة</label><textarea id="asmBudget" rows="3" placeholder="الإيرادات التقديرية، النفقات التقديرية، الرصيد المتوقع، وأي ملاحظات..."></textarea></div>
+<div class="field" style="margin-top:10px"><label>نتائج التصويت بالتفصيل</label><textarea id="asmVotes" rows="2" placeholder="عدد الموافقين، المعارضين، الممتنعين، لكل قرار عند الاقتضاء..."></textarea></div>
+<div class="field" style="margin-top:10px"><label>مداولات ومسائل مختلفة</label><textarea id="asmOther" rows="3"></textarea></div>
+<div class="field" style="margin-top:10px"><label>اختتام الجلسة</label><textarea id="asmClosing" rows="2" placeholder="ساعة الاختتام وأي بيان ختامي..."></textarea></div>
+<div class="actions" style="margin-top:12px">
+<button type="button" id="saveAssemblyMinutes">حفظ المحضر</button>
+<button type="button" class="secondary" id="printAssemblyMinutes">طباعة المحضر</button>
+<button type="button" class="secondary" id="exportAssemblyMinutesDocx">تصدير إلى Word</button>
+</div>
+<div id="assemblyMinutesMsg" class="msg">يُحفظ المحضر على هذا الجهاز. راجع البيانات ونتائج التصويت قبل اعتماده.</div>
+<div id="assemblyMinutesPreview" class="arabic-report" dir="rtl"></div>
+</div>
+
 <div id="reportMsg" class="msg">Choisissez un exercice puis affichez l’état financier souhaité.</div><div id="bilanActifResult"></div><div id="bilanPassifResult"></div><div id="compteResultatResult"></div></section>
 </section></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script><script src="config.js"></script><script src="app.js?v=20261201-21"></script></body></html>
