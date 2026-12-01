@@ -633,120 +633,156 @@ $('loginBtn').onclick = async () => {
   // Rapport financier annuel en arabe : calculé exclusivement à partir des écritures validées.
   function arabicFinancialReportData() {
     const year = String($('reportYear').value);
-    const period = periodEntries(year);
-    const totals = new Map();
-    for (const e of period) {
-      const amount = Number(e.montant || 0);
-      const d = String(e.compte_debit), c = String(e.compte_credit);
-      if (!totals.has(d)) totals.set(d,{debit:0,credit:0});
-      if (!totals.has(c)) totals.set(c,{debit:0,credit:0});
-      totals.get(d).debit += amount;
-      totals.get(c).credit += amount;
-    }
-    const detail = (prefix, mode) => accounts.filter(a => String(a.numero_compte).trim().startsWith(prefix)).map(a => {
-      const t = totals.get(String(a.numero_compte)) || {debit:0,credit:0};
-      const amount = mode === 'credit' ? Math.max(0,t.credit-t.debit) : Math.max(0,t.debit-t.credit);
-      return {code:String(a.numero_compte), label:String(a.designation || a.numero_compte), amount};
-    }).filter(x => x.amount > 0.00001).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
-    const revenue = detail('7','credit'), expenses = detail('6','debit');
-    const sum = rows => rows.reduce((v,r)=>v+r.amount,0);
-    const asOf = cutoff => {
-      const map = new Map();
-      for (const e of entries) {
-        if (e.statut !== 'validee' || !e.date_operation || e.date_operation > cutoff) continue;
+    const period = periodEntries(year).filter(e => e.statut === 'validee');
+    const accountMap = new Map(accounts.map(a => [String(a.numero_compte), a]));
+    const label = code => String(accountMap.get(String(code))?.designation || 'Compte ' + code);
+    const sum = rows => rows.reduce((v,r)=>v+Number(r.amount||0),0);
+    const detail = (prefix, mode) => {
+      const totals = new Map();
+      for (const e of period) {
         const amount=Number(e.montant||0), d=String(e.compte_debit), c=String(e.compte_credit);
+        const code=mode==='credit'?c:d;
+        if(!code.startsWith(prefix)) continue;
+        totals.set(code,(totals.get(code)||0)+amount);
+      }
+      return [...totals.entries()].map(([code,amount])=>({code,label:label(code),amount}))
+        .filter(x=>x.amount>0.00001).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
+    };
+    const revenue=detail('7','credit'), expenses=detail('6','debit');
+    const cashIn=new Map(), cashOut=new Map(), treasuryIn=new Map(), treasuryOut=new Map();
+    for(const e of period){
+      const amount=Number(e.montant||0), d=String(e.compte_debit), c=String(e.compte_credit);
+      if(d.startsWith('5')&&!c.startsWith('5')){
+        cashIn.set(c,(cashIn.get(c)||0)+amount);
+        treasuryIn.set(d,(treasuryIn.get(d)||0)+amount);
+      } else if(c.startsWith('5')&&!d.startsWith('5')){
+        cashOut.set(d,(cashOut.get(d)||0)+amount);
+        treasuryOut.set(c,(treasuryOut.get(c)||0)+amount);
+      }
+    }
+    const grouped=(map)=>[...map.entries()].map(([code,amount])=>({code,label:label(code),amount}))
+      .filter(x=>x.amount>0.00001).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
+    const asOf = cutoff => {
+      const map=new Map();
+      for(const e of entries){
+        if(e.statut!=='validee'||!e.date_operation||e.date_operation>cutoff)continue;
+        const amount=Number(e.montant||0),d=String(e.compte_debit),c=String(e.compte_credit);
         if(!map.has(d))map.set(d,{debit:0,credit:0});
         if(!map.has(c))map.set(c,{debit:0,credit:0});
         map.get(d).debit+=amount; map.get(c).credit+=amount;
       }
       return map;
     };
-    const previous = asOf(String(Number(year)-1)+'-12-31');
-    const closing = asOf(year+'-12-31');
-    const classBalance = (map, prefix, side) => accounts.filter(a=>String(a.numero_compte).trim().startsWith(prefix)).reduce((v,a)=>{
-      const t=map.get(String(a.numero_compte))||{debit:0,credit:0};
-      return v+(side==='debit'?Math.max(0,t.debit-t.credit):Math.max(0,t.credit-t.debit));
-    },0);
-    const openingTreasury = classBalance(previous,'5','debit')-classBalance(previous,'5','credit');
-    const closingTreasury = classBalance(closing,'5','debit')-classBalance(closing,'5','credit');
-    const receivables = classBalance(closing,'4','debit');
-    const payables = classBalance(closing,'4','credit');
+    const previous=asOf(String(Number(year)-1)+'-12-31'), closing=asOf(year+'-12-31');
+    const balance=(map,code)=>{const t=map.get(String(code))||{debit:0,credit:0};return t.debit-t.credit;};
+    const classRows=(prefix,map,side)=>accounts.filter(a=>String(a.numero_compte).startsWith(prefix)).map(a=>{
+      const raw=balance(map,a.numero_compte), amount=side==='credit'?-raw:raw;
+      return {code:String(a.numero_compte),label:String(a.designation||a.numero_compte),amount};
+    }).filter(x=>x.amount>0.00001).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
+    const treasury=accounts.filter(a=>String(a.numero_compte).startsWith('5')).map(a=>{
+      const code=String(a.numero_compte), opening=balance(previous,code);
+      const receipts=treasuryIn.get(code)||0, payments=treasuryOut.get(code)||0;
+      return {code,label:String(a.designation||code),opening,receipts,payments,closing:balance(closing,code)};
+    }).filter(x=>Math.abs(x.opening)+x.receipts+x.payments+Math.abs(x.closing)>0.00001)
+      .sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
+    const receivables=classRows('4',closing,'debit');
+    const payables=classRows('4',closing,'credit');
+    const fixedAssets=classRows('2',closing,'debit');
+    const stocks=classRows('3',closing,'debit');
+    const openingTreasury=treasury.reduce((v,x)=>v+x.opening,0);
+    const closingTreasury=treasury.reduce((v,x)=>v+x.closing,0);
+    const totalRevenue=sum(revenue), totalExpenses=sum(expenses);
     const totalAssets=(bilanActifRows().find(r=>r.Désignation==='TOTAL GÉNÉRAL ACTIF')||{}).Solde_DA||0;
     const passifRows=bilanPassifRows();
     const totalLiabilities=(passifRows.find(r=>r.Désignation==='TOTAL GÉNÉRAL PASSIF')||{}).Montant_DA||0;
-    return {year, revenue, expenses, totalRevenue:sum(revenue), totalExpenses:sum(expenses),
-      result:sum(revenue)-sum(expenses), openingTreasury, closingTreasury, receivables, payables,
-      totalAssets,totalLiabilities,balanceDifference:totalLiabilities-totalAssets,
-      validatedCount:period.length};
+    return {year,periodCount:period.length,revenue,expenses,cashReceipts:grouped(cashIn),cashPayments:grouped(cashOut),
+      treasury,receivables,payables,fixedAssets,stocks,openingTreasury,closingTreasury,totalRevenue,totalExpenses,
+      result:totalRevenue-totalExpenses,totalAssets,totalLiabilities,
+      totalCashReceipts:sum(grouped(cashIn)),totalCashPayments:sum(grouped(cashOut)),
+      totalReceivables:sum(receivables),totalPayables:sum(payables)};
   }
-  function arabicReportRows(data) {
-    const rows = [
-      ['الرصيد الافتتاحي للخزينة في 01/01/'+data.year, data.openingTreasury],
-      ['إجمالي الإيرادات خلال السنة', data.totalRevenue],
-      ['إجمالي النفقات خلال السنة', data.totalExpenses],
-      [data.result>=0?'الفائض المالي للسنة':'العجز المالي للسنة', Math.abs(data.result)],
-      ['الرصيد الختامي للخزينة في 31/12/'+data.year, data.closingTreasury],
-      ['إجمالي مستحقات النادي لدى الغير', data.receivables],
-      ['إجمالي ديون والتزامات النادي', data.payables],
-      ['إجمالي الأصول (مجموع الميزانية - الأصول)', data.totalAssets],
-      ['إجمالي الخصوم (مجموع الميزانية - الخصوم)', data.totalLiabilities],
-      ['فرق التوازن بين الأصول والخصوم', data.balanceDifference]
+  function arabicReportSections(data) {
+    const rows=(items,amountKey='amount')=>items.map(x=>[x.code,x.label,money(x[amountKey])+' دج']);
+    const treasury=data.treasury.map(x=>[x.code,x.label,money(x.opening)+' دج',money(x.receipts)+' دج',money(x.payments)+' دج',money(x.closing)+' دج']);
+    return [
+      {title:'أولاً: ملخص الوضعية المالية السنوية',headers:['البيان','المبلغ (دج)'],rows:[
+        ['الرصيد الافتتاحي للخزينة في 01/01/'+data.year,money(data.openingTreasury)],
+        ['إجمالي الإيرادات المحاسبية',money(data.totalRevenue)],
+        ['إجمالي النفقات المحاسبية',money(data.totalExpenses)],
+        [data.result>=0?'الفائض المحاسبي للسنة':'العجز المحاسبي للسنة',money(Math.abs(data.result))],
+        ['إجمالي المقبوضات المسجلة في حسابات الخزينة',money(data.totalCashReceipts)],
+        ['إجمالي المدفوعات المسجلة في حسابات الخزينة',money(data.totalCashPayments)],
+        ['الرصيد الختامي للخزينة في 31/12/'+data.year,money(data.closingTreasury)],
+        ['مجموع مستحقات النادي لدى الغير',money(data.totalReceivables)],
+        ['مجموع ديون والتزامات النادي',money(data.totalPayables)],
+        ['إجمالي الأصول حسب الميزانية',money(data.totalAssets)],
+        ['إجمالي الخصوم حسب الميزانية',money(data.totalLiabilities)]
+      ]},
+      {title:'ثانياً: تفاصيل الإيرادات المحاسبية حسب الحساب',headers:['رقم الحساب','مصدر الإيراد / البيان','المبلغ (دج)'],rows:rows(data.revenue)},
+      {title:'ثالثاً: تفاصيل النفقات المحاسبية حسب الحساب',headers:['رقم الحساب','طبيعة النفقة / البيان','المبلغ (دج)'],rows:rows(data.expenses)},
+      {title:'رابعاً: المقبوضات حسب الحساب المقابل للخزينة',headers:['الحساب المقابل','مصدر المقبوضات','المبلغ (دج)'],rows:rows(data.cashReceipts)},
+      {title:'خامساً: المدفوعات حسب الحساب المقابل للخزينة',headers:['الحساب المقابل','وجهة المدفوعات','المبلغ (دج)'],rows:rows(data.cashPayments)},
+      {title:'سادساً: وضعية الخزينة حسب الحساب',headers:['رقم الحساب','التسمية','الرصيد الافتتاحي','المقبوضات','المدفوعات','الرصيد الختامي'],rows:treasury},
+      {title:'سابعاً: مستحقات النادي لدى الغير في 31/12/'+data.year,headers:['رقم الحساب','المدين / البيان','الرصيد المدين (دج)'],rows:rows(data.receivables)},
+      {title:'ثامناً: ديون والتزامات النادي في 31/12/'+data.year,headers:['رقم الحساب','الدائن / البيان','الرصيد الدائن (دج)'],rows:rows(data.payables)},
+      {title:'تاسعاً: الممتلكات والتجهيزات المسجلة محاسبياً',headers:['رقم الحساب','التسمية','القيمة الدفترية (دج)'],rows:rows(data.fixedAssets)},
+      {title:'عاشراً: المخزونات المسجلة محاسبياً',headers:['رقم الحساب','التسمية','القيمة الدفترية (دج)'],rows:rows(data.stocks)}
     ];
-    return rows;
   }
   function renderArabicFinancialReport() {
     const data=arabicFinancialReportData();
-    const fmt=n=>money(n)+' دج';
-    const section=(title,items)=>'<h4>'+esc(title)+'</h4><table><thead><tr><th>رقم الحساب</th><th>البيان</th><th>المبلغ (دج)</th></tr></thead><tbody>'+
-      (items.length?items.map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.label)+'</td><td class="num">'+fmt(x.amount)+'</td></tr>').join(''):'<tr><td colspan="3">لا توجد عمليات مسجلة خلال هذه السنة.</td></tr>')+
-      '</tbody></table>';
-    $('arabicReportResult').innerHTML='<div class="arabic-report" dir="rtl"><h2>التقرير المالي السنوي للنادي الرياضي</h2><h3>الأكاديمية الرياضية مدينة الأخضرية (SML)</h3><p class="center">السنة المالية: '+esc(data.year)+'</p>'+
-      '<h4>أولاً: ملخص الوضعية المالية</h4><table><tbody>'+arabicReportRows(data).map(r=>'<tr><th>'+esc(r[0])+'</th><td class="num">'+fmt(r[1])+'</td></tr>').join('')+'</tbody></table>'+
-      section('ثانياً: الإيرادات المسجلة',data.revenue)+
-      section('ثالثاً: النفقات المسجلة',data.expenses)+
-      '<h4>رابعاً: ملاحظات وتوضيحات</h4><p>أُعدّ هذا التقرير اعتماداً على البيانات المحاسبية المسجلة في البرنامج عن السنة المالية المحددة، ويعرض ملخص الإيرادات والنفقات والوضعية المالية للنادي.</p>'+
-      '<p>عدد القيود المحاسبية المصادق عليها خلال السنة: '+data.validatedCount+'</p>'+
-      '<p>حرر بـ: ............................ بتاريخ: ....../....../..........</p>'+
-      '<div class="signatures"><span>أمين المال<br>الإمضاء والختم</span><span>رئيس النادي<br>الإمضاء والختم</span><span>الجمعية العامة<br>المصادقة</span></div></div>';
-    msg('arabicReportMsg','تم إعداد التقرير المالي العربي آلياً انطلاقاً من القيود المصادق عليها. يرجى مراجعة الأرصدة قبل اعتماده.','success');
+    const sections=arabicReportSections(data);
+    const table=(section)=>'<h4>'+esc(section.title)+'</h4><div class="table-wrap"><table><thead><tr>'+section.headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
+      (section.rows.length?section.rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+section.headers.length+'">لا توجد بيانات مسجلة خلال هذه السنة.</td></tr>')+
+      '</tbody></table></div>';
+    $('arabicReportResult').innerHTML='<div class="arabic-report" dir="rtl"><h2>التقرير المالي السنوي المفصل للنادي الرياضي</h2><h3>الأكاديمية الرياضية مدينة الأخضرية (SML)</h3>'+
+      '<p class="center">السنة المالية: '+esc(data.year)+' – من 01/01/'+esc(data.year)+' إلى 31/12/'+esc(data.year)+'</p>'+
+      '<p>رقم اعتماد النادي: ....................　تاريخ الاعتماد: ....../....../..........</p>'+
+      '<p>مقر النادي: ............................................................</p>'+
+      sections.map(table).join('')+
+      '<h4>الحادي عشر: توضيحات حول إعداد الحصيلة</h4>'+
+      '<p>أُعدّت هذه الحصيلة انطلاقاً من القيود المحاسبية المصادق عليها والمسجلة في البرنامج عن السنة المالية المحددة. وتُعرض الإيرادات والنفقات وفق الحسابات المحاسبية، كما تُفصّل المقبوضات والمدفوعات التي أثّرت في حسابات الخزينة.</p>'+
+      '<p>يجب إرفاق الوثائق الثبوتية المناسبة، ولا سيما وصولات الاشتراكات والتبرعات، وقرارات واتفاقيات الإعانات، وفواتير المشتريات، ووصولات استلام أجور المؤطرين، وكشوف الحسابات البنكية ومحاضر الجرد عند الاقتضاء.</p>'+
+      '<p>عدد القيود المحاسبية المصادق عليها خلال السنة: '+data.periodCount+'</p>'+
+      '<p>حرر بمدينة: .................................... بتاريخ: ....../....../..........</p>'+
+      '<div class="signatures"><span>أمين الخزينة<br>الإمضاء</span><span>رئيس النادي<br>الإمضاء والختم</span><span>الجمعية العامة<br>المصادقة بموجب المحضر رقم: ........</span></div></div>';
+    msg('arabicReportMsg','تم إعداد التقرير المالي المفصل آلياً من القيود المصادق عليها. يجب إرفاق الوثائق الثبوتية ومراجعة الأرصدة قبل المصادقة.','success');
     return data;
   }
   $('showArabicReport').onclick=renderArabicFinancialReport;
   $('printArabicReport').onclick=()=>{
-    const data=renderArabicFinancialReport();
+    renderArabicFinancialReport();
     const content=$('arabicReportResult').innerHTML;
     const w=window.open('','_blank');
     if(!w){msg('arabicReportMsg','يرجى السماح بالنوافذ المنبثقة للطباعة.','danger');return;}
-    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>التقرير المالي السنوي</title><style>body{font:14px Tahoma,Arial,sans-serif;margin:18mm;color:#111;direction:rtl}h2,h3,.center{text-align:center}table{width:100%;border-collapse:collapse;margin:10px 0 18px}th,td{border:1px solid #555;padding:7px;text-align:right}.num{text-align:left;white-space:nowrap}.signatures{display:flex;justify-content:space-between;margin-top:55px;text-align:center}.signatures span{min-width:25%}@page{size:A4;margin:15mm}</style></head><body>'+content+'<script>window.onload=()=>window.print()<\\/script></body></html>');
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>التقرير المالي السنوي المفصل</title><style>body{font:12px Tahoma,Arial,sans-serif;margin:15mm;color:#111;direction:rtl}h2,h3,.center{text-align:center}h4{margin:18px 0 7px}table{width:100%;border-collapse:collapse;margin:8px 0 16px;page-break-inside:auto}tr{page-break-inside:avoid}th,td{border:1px solid #555;padding:5px;text-align:right;font-size:11px}th{background:#eee}.signatures{display:flex;justify-content:space-between;margin-top:45px;text-align:center}.signatures span{min-width:30%}@page{size:A4 landscape;margin:12mm}</style></head><body>'+content+'<script>window.onload=()=>window.print()<\\/script></body></html>');
     w.document.close();
   };
   $('exportArabicReportDocx').onclick=async()=>{
     if(!window.docx){msg('arabicReportMsg','مكتبة Word غير متاحة حالياً.','danger');return;}
-    const data=arabicFinancialReportData();
+    const data=arabicFinancialReportData(), sections=arabicReportSections(data);
     const {Document,Packer,Paragraph,Table,TableRow,TableCell,WidthType}=docx;
-    const p=(text,bold=false)=>new Paragraph({text:String(text),bidirectional:true,alignment:'right',bold});
-    const cell=text=>new TableCell({children:[p(text)]});
-    const rows=[['البيان','المبلغ (دج)'],...arabicReportRows(data).map(r=>[r[0],money(r[1])+' دج'])];
-    const summary=new Table({bidi:true,width:{size:100,type:WidthType.PERCENTAGE},rows:rows.map((r,i)=>new TableRow({children:r.map(cell)}))});
-    const makeSection=(title,items)=>[
-      p(title,true),
-      new Table({bidi:true,width:{size:100,type:WidthType.PERCENTAGE},rows:[
-        new TableRow({children:['رقم الحساب','البيان','المبلغ (دج)'].map(cell)}),
-        ...(items.length?items.map(x=>new TableRow({children:[cell(x.code),cell(x.label),cell(money(x.amount))]})):[new TableRow({children:[cell(''),cell('لا توجد عمليات مسجلة'),cell('0,00')]})])
-      ]})
+    const p=(value,bold=false)=>new Paragraph({text:String(value),bidirectional:true,alignment:'right',bold});
+    const makeTable=section=>{
+      const all=[section.headers,...(section.rows.length?section.rows:[['','لا توجد بيانات مسجلة','0,00']])];
+      return new Table({bidi:true,width:{size:100,type:WidthType.PERCENTAGE},rows:all.map((row,index)=>new TableRow({children:row.map(value=>new TableCell({children:[p(value,index===0)]}))}))});
+    };
+    const children=[
+      p('الأكاديمية الرياضية مدينة الأخضرية (SML)',true),
+      p('التقرير المالي السنوي المفصل للنادي الرياضي',true),
+      p('السنة المالية: '+data.year),
+      p('رقم اعتماد النادي: ....................　تاريخ الاعتماد: ....../....../..........'),
+      p('مقر النادي: ............................................................')
     ];
-    const doc=new Document({sections:[{properties:{},children:[
-      p('الأكاديمية الرياضية مدينة الأخضرية (SML)',true),p('التقرير المالي السنوي للنادي الرياضي',true),p('السنة المالية: '+data.year),
-      p('أولاً: ملخص الوضعية المالية',true),summary,
-      ...makeSection('ثانياً: الإيرادات المسجلة',data.revenue),
-      ...makeSection('ثالثاً: النفقات المسجلة',data.expenses),
-      p('رابعاً: ملاحظات وتوضيحات',true),
-      p('أُعدّ هذا التقرير اعتماداً على البيانات المحاسبية المسجلة في البرنامج، ويعرض ملخص الإيرادات والنفقات والوضعية المالية للنادي.'),
-      p('عدد القيود المصادق عليها: '+data.validatedCount),
-      p('حرر بـ: ............................ بتاريخ: ....../....../..........'),
-      p('أمين المال: الإمضاء والختم                         رئيس النادي: الإمضاء والختم                         الجمعية العامة: المصادقة')
-    ]}]});
-    saveBlob(await Packer.toBlob(doc),'التقرير_المالي_SML_'+data.year+'.docx');
+    for(const section of sections){children.push(p(section.title,true));children.push(makeTable(section));}
+    children.push(p('الحادي عشر: توضيحات حول إعداد الحصيلة',true));
+    children.push(p('أُعدّت هذه الحصيلة انطلاقاً من القيود المحاسبية المصادق عليها والمسجلة في البرنامج عن السنة المالية المحددة. وتُعرض الإيرادات والنفقات وفق الحسابات المحاسبية، كما تُفصّل المقبوضات والمدفوعات التي أثّرت في حسابات الخزينة.'));
+    children.push(p('يجب إرفاق الوثائق الثبوتية المناسبة، ولا سيما وصولات الاشتراكات والتبرعات، وقرارات واتفاقيات الإعانات، وفواتير المشتريات، ووصولات استلام أجور المؤطرين، وكشوف الحسابات البنكية ومحاضر الجرد عند الاقتضاء.'));
+    children.push(p('عدد القيود المحاسبية المصادق عليها خلال السنة: '+data.periodCount));
+    children.push(p('حرر بمدينة: .................................... بتاريخ: ....../....../..........'));
+    children.push(p('أمين الخزينة: الإمضاء　　　　 رئيس النادي: الإمضاء والختم　　　　 الجمعية العامة: المصادقة'));
+    const doc=new Document({sections:[{properties:{page:{size:{orientation:'landscape'}}},children}]});
+    saveBlob(await Packer.toBlob(doc),'التقرير_المالي_المفصل_SML_'+data.year+'.docx');
   };
   function saveBlob(blob,name) { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
 
