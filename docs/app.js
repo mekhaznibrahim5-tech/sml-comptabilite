@@ -59,7 +59,7 @@ $('loginBtn').onclick = async () => {
 
   document.querySelectorAll('[data-tab]').forEach(btn => btn.onclick = () => {
     document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('active', x === btn));
-    ['dashboard','journal','grandlivre','balance','stock','reports'].forEach(tab => $('tab-' + tab).classList.toggle('hidden', tab !== btn.dataset.tab));
+    ['dashboard','journal','plancomptable','grandlivre','balance','stock','reports'].forEach(tab => $('tab-' + tab).classList.toggle('hidden', tab !== btn.dataset.tab));
   });
 
   // Bouton Retour disponible depuis tous les modules : retour au tableau de bord.
@@ -81,7 +81,56 @@ $('loginBtn').onclick = async () => {
       const select = document.querySelector(`[name="${name}"]`);
       select.innerHTML = '<option value="">Sélectionner un compte</option>' + accounts.map(a => `<option value="${esc(a.numero_compte)}">${esc(a.numero_compte)} – ${esc(a.designation)}</option>`).join('');
     }
+    renderPlanComptable();
   }
+
+  function renderPlanComptable() {
+    const query = ($('accountSearch')?.value || '').trim().toLocaleLowerCase('fr');
+    const rows = accounts.filter(a => !query || String(a.numero_compte).toLowerCase().includes(query) || String(a.designation).toLocaleLowerCase('fr').includes(query) || String(a.type_compte || '').toLocaleLowerCase('fr').includes(query));
+    $('accountRows').innerHTML = rows.map(a => `<tr><td>${esc(a.numero_compte)}</td><td>${esc(a.designation)}</td><td>${esc(a.type_compte || '—')}</td><td>Actif</td></tr>`).join('') || '<tr><td colspan="4">Aucun compte correspondant.</td></tr>';
+    msg('accountMsg', rows.length + ' compte(s) actif(s) affiché(s) sur ' + accounts.length + '.', '');
+  }
+
+  $('toggleAccountForm').onclick = () => {
+    $('accountForm').classList.toggle('hidden');
+    if (!$('accountForm').classList.contains('hidden')) $('accountForm').elements.numero_compte.focus();
+  };
+  $('accountSearch').addEventListener('input', renderPlanComptable);
+  $('accountForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const form = ev.currentTarget;
+    const f = new FormData(form);
+    const numero = String(f.get('numero_compte') || '').trim();
+    const designation = String(f.get('designation') || '').trim();
+    const type = String(f.get('type_compte') || '').trim();
+    if (!numero || !designation || !type) {
+      msg('accountMsg', 'Renseignez le numéro, la désignation et le type du compte.', 'danger');
+      return;
+    }
+    if (accounts.some(a => String(a.numero_compte) === numero)) {
+      msg('accountMsg', 'Ce numéro de compte existe déjà dans le plan comptable.', 'danger');
+      return;
+    }
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      const { error } = await sb.from('comptes').insert({
+        numero_compte: numero,
+        designation,
+        type_compte: type,
+        actif: true
+      });
+      if (error) throw error;
+      form.reset();
+      form.classList.add('hidden');
+      await loadAccounts();
+      msg('accountMsg', 'Compte ' + numero + ' ajouté avec succès au plan comptable.', 'success');
+    } catch (error) {
+      msg('accountMsg', 'Ajout impossible : ' + error.message + '. Vérifiez les droits d’accès et les champs obligatoires de la table comptes.', 'danger');
+    } finally {
+      submit.disabled = false;
+    }
+  };
 
   async function loadEntries() {
     const { data, error } = await sb.from('journal').select('id,date_operation,piece,libelle,compte_debit,compte_credit,montant,observation,origine,statut,created_by,validated_by,validated_at').order('date_operation', { ascending: false }).limit(5000);
