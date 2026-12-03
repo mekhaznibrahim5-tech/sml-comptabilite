@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "description": "SML Comptabilite - Gestion comptable de l'association",
   "main": "main.js",
+      "preload.js",
   "author": "SML",
   "scripts": {
     "start": "electron .",
