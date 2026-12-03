@@ -479,6 +479,9 @@ $('loginBtn').onclick = async () => {
     w.document.open();
     w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Grand Livre SML – ${esc(year)}</title><style>
       body{font:11px Arial,sans-serif;color:#111;margin:12mm}
+      .print-toolbar{display:flex;justify-content:center;gap:12px;margin:0 0 16px}
+      .print-toolbar button{font: bold 14px Arial,sans-serif;padding:10px 22px;border:0;border-radius:5px;background:#155eef;color:#fff;cursor:pointer}
+      @media print{.print-toolbar{display:none}}
       h1{text-align:center;font-size:17px;margin:0 0 6px}
       .subtitle{text-align:center;font-size:14px;margin:0 0 18px}
       h2{font-size:13px;margin:14px 0 7px}
@@ -491,7 +494,7 @@ $('loginBtn').onclick = async () => {
       tr{page-break-inside:avoid}
       @page{size:A4 landscape;margin:10mm}
       @media print{body{margin:0}}
-    </style></head><body><h1>ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)</h1><p class="subtitle">GRAND LIVRE – Exercice ${esc(year)}</p>${sections}</body></html>`);
+    </style></head><body><div class="print-toolbar"><button type="button" onclick="window.focus();window.print();">Imprimer le Grand Livre</button><button type="button" onclick="window.close();">Fermer</button></div><h1>ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)</h1><p class="subtitle">GRAND LIVRE – Exercice ${esc(year)}</p>${sections}</body></html>`);
     w.document.close();
     w.focus();
     setTimeout(() => { try { w.print(); } catch (e) { msg('ledgerMsg', 'Utilisez Ctrl + P dans la fenêtre du Grand Livre.', 'danger'); } }, 800);
