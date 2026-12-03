@@ -491,8 +491,10 @@ $('loginBtn').onclick = async () => {
       tr{page-break-inside:avoid}
       @page{size:A4 landscape;margin:10mm}
       @media print{body{margin:0}}
-    </style></head><body><h1>ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)</h1><p class="subtitle">GRAND LIVRE – Exercice ${esc(year)}</p>${sections}<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),300));<\\/script></body></html>`);
+    </style></head><body><h1>ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)</h1><p class="subtitle">GRAND LIVRE – Exercice ${esc(year)}</p>${sections}</body></html>`);
     w.document.close();
+    w.focus();
+    setTimeout(() => { try { w.print(); } catch (e) { msg('ledgerMsg', 'Utilisez Ctrl + P dans la fenêtre du Grand Livre.', 'danger'); } }, 800);
   };
   $('printBalance').onclick = () => { renderBalance($('balanceYear').value); window.print(); };
 
