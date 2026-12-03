@@ -494,10 +494,11 @@ $('loginBtn').onclick = async () => {
       tr{page-break-inside:avoid}
       @page{size:A4 landscape;margin:10mm}
       @media print{body{margin:0}}
-    </style></head><body><div class="print-toolbar"><button type="button" onclick="window.focus();window.print();">Imprimer le Grand Livre</button><button type="button" onclick="window.close();">Fermer</button></div><h1>ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)</h1><p class="subtitle">GRAND LIVRE – Exercice ${esc(year)}</p>${sections}</body></html>`);
+    </style></head><body><div class="print-toolbar"><button type="button" onclick="if(window.smlPrint){window.smlPrint.print()}else{window.focus();window.print()}">Imprimer le Grand Livre</button><button type="button" onclick="window.close();">Fermer</button></div><h1>ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)</h1><p class="subtitle">GRAND LIVRE – Exercice ${esc(year)}</p>${sections}</body></html>`);
     w.document.close();
     w.focus();
-    setTimeout(() => { try { w.print(); } catch (e) { msg('ledgerMsg', 'Utilisez Ctrl + P dans la fenêtre du Grand Livre.', 'danger'); } }, 800);
+    // Impression lancée par le bouton via le processus principal Electron.
+
   };
   $('printBalance').onclick = () => { renderBalance($('balanceYear').value); window.print(); };
 
