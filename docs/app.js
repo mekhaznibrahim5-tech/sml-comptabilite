@@ -459,7 +459,41 @@ $('loginBtn').onclick = async () => {
     saveBlob(await Packer.toBlob(d),'Balance_SML_'+year+'.docx');
   }
   $('exportBalanceTabDocx').onclick = () => exportBalanceWord($('balanceYear').value,'balanceMsg');
-  $('printLedger').onclick = () => { renderLedger(); window.print(); };
+  $('printLedger').onclick = () => {
+    const groups = renderLedger();
+    if (!groups.length) return;
+    const w = window.open('', '_blank');
+    if (!w) {
+      msg('ledgerMsg', 'Autorisez les fenêtres contextuelles pour ouvrir l’aperçu avant impression.', 'danger');
+      return;
+    }
+    const year = $('ledgerYear').value;
+    const sections = groups.map(g => {
+      const rows = g.rows.map(r => {
+        const b = ledgerBalanceColumns(r.Solde);
+        return `<tr><td>${esc(r.Date)}</td><td>${esc(r.Piece)}</td><td class="label">${esc(r.Libelle)}</td><td>${money(r.Debit)}</td><td>${money(r.Credit)}</td><td>${money(b.Solde_Debiteur)}</td><td>${money(b.Solde_Crediteur)}</td></tr>`;
+      }).join('');
+      const closing = ledgerBalanceColumns(g.closing);
+      return `<section class="account"><h2>${esc(g.account)} – ${esc(g.designation)}</h2><table><thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde débiteur (DA)</th><th>Solde créditeur (DA)</th></tr></thead><tbody>${rows}<tr class="total"><th colspan="3">TOTAL</th><th>${money(g.total.d)}</th><th>${money(g.total.c)}</th><th>${money(closing.Solde_Debiteur)}</th><th>${money(closing.Solde_Crediteur)}</th></tr></tbody></table>${g.rows.length ? '' : '<p>Aucun mouvement validé pour ce compte sur cet exercice.</p>'}</section>`;
+    }).join('');
+    w.document.open();
+    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Grand Livre SML – ${esc(year)}</title><style>
+      body{font:11px Arial,sans-serif;color:#111;margin:12mm}
+      h1{text-align:center;font-size:17px;margin:0 0 6px}
+      .subtitle{text-align:center;font-size:14px;margin:0 0 18px}
+      h2{font-size:13px;margin:14px 0 7px}
+      table{border-collapse:collapse;width:100%;table-layout:auto}
+      th,td{border:1px solid #555;padding:5px;text-align:right;vertical-align:top}
+      th{background:#eee}
+      td.label{text-align:left;min-width:110px}
+      .total{font-weight:bold}
+      .account{margin-bottom:18px;page-break-inside:auto}
+      tr{page-break-inside:avoid}
+      @page{size:A4 landscape;margin:10mm}
+      @media print{body{margin:0}}
+    </style></head><body><h1>ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)</h1><p class="subtitle">GRAND LIVRE – Exercice ${esc(year)}</p>${sections}<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),300));<\\/script></body></html>`);
+    w.document.close();
+  };
   $('printBalance').onclick = () => { renderBalance($('balanceYear').value); window.print(); };
 
   $('showBilanActif').onclick = renderBilanActif;
