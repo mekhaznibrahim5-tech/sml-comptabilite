@@ -18,7 +18,8 @@ insert into public.journaux (code, libelle, type_journal, actif) values
   ('CAI', 'Journal de caisse', 'caisse', true),
   ('PAIE', 'Journal de paie', 'paie', true),
   ('OD', 'Journal des opérations diverses', 'operations_diverses', true),
-  ('ATT', 'Écritures existantes – à affecter', 'general', true)
+  ('ATT', 'Écritures existantes – à affecter', 'general', true),
+  ('REO', 'Journal de réouverture', 'reouverture', true)
 on conflict (code) do nothing;
 alter table public.journal add column if not exists journal_id bigint;
 do $$
