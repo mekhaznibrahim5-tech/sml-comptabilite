@@ -27,6 +27,7 @@ begin
   end if;
 end $$;
 update public.journal set journal_id = (select id from public.journaux where code = 'ATT') where journal_id is null;
+alter table public.journal alter column journal_id set not null;
 alter table public.journaux enable row level security;
 drop policy if exists "auth users manage journaux" on public.journaux;
 create policy "auth users manage journaux" on public.journaux for all to authenticated using (true) with check (true);
