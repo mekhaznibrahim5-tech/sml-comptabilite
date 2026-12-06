@@ -3,7 +3,7 @@
   'use strict';
   const cfg = window.SML_CONFIG || {};
   const $ = id => document.getElementById(id);
-  let sb = null, session = null, accounts = [], entries = [], articles = [], movements = [];
+  let sb = null, session = null, accounts = [], journals = [], entries = [], articles = [], movements = [];
   let editingEntryId = null;
   const ACTIF_LINES = [{"code": "218010", "label": "Equipements sportifs"}, {"code": "512010", "label": "Banque"}, {"code": "530010", "label": "Caisse"}, {"code": "411010001", "label": "adherant ramdani nadjib"}, {"code": "421010", "label": "Salaires entreneur boussahssah"}, {"code": "445010", "label": "Impôts et taxes"}, {"code": "411010002", "label": "adherant darouache rabah"}, {"code": "411010003", "label": "adherant mamech amhamed"}, {"code": "411010004", "label": "adherant bettaher fodil"}, {"code": "411010005", "label": "adherant bettaher fodil 2"}, {"code": "411010006", "label": "adherant saf1"}, {"code": "411010007", "label": "adherant saf2"}, {"code": "411010008", "label": "adherant mouhoub lamine"}, {"code": "411010009", "label": "adherant bouzegza moussa"}, {"code": "411010010", "label": "adherant elamraoui haroun"}, {"code": "411010011", "label": "adherant roumane youcef1"}, {"code": "411010012", "label": "adherant roumane youcef 2"}, {"code": "411010013", "label": "adherant chichiou toufik"}, {"code": "411010014", "label": "adherant bouzegza yacine"}, {"code": "411010015", "label": "adherant sellam kamel"}, {"code": "411010016", "label": "adherant djedi mohamed walid"}, {"code": "411010017", "label": "adherant khalfi mohamed 1"}, {"code": "411010018", "label": "adherant khalfi mohamed 2"}, {"code": "411010019", "label": "adherant damdoum karim"}, {"code": "411010020", "label": "adherant cherifi abd el raouf"}, {"code": "411010021", "label": "adherant ferhat imad"}, {"code": "411010022", "label": "adherant kara zinou"}, {"code": "411010023", "label": "adherant boudjelti mohamed"}, {"code": "411010024", "label": "adherant mirimi baraa"}, {"code": "411010025", "label": "adherant mokadem abd elslam"}, {"code": "411010026", "label": "adherant mekhazni mohamed wassim"}, {"code": "411010027", "label": "adherant rebouh hocine"}, {"code": "411010028", "label": "adherant ouachene hamza"}, {"code": "411010029", "label": "adherant bouzetine mohamed sami"}, {"code": "411010030", "label": "adherant bouzetine mohamed rassim"}, {"code": "411010031", "label": "adherant bousba adel"}, {"code": "411010032", "label": "adherant redjdal omar"}, {"code": "411010033", "label": "adherant bouguerne lotfi"}, {"code": "411010034", "label": "adherant boukrif aamr"}, {"code": "411010035", "label": "adherant boudjerda salim"}, {"code": "411010036", "label": "adherant nemir mohamed iyad"}, {"code": "411010037", "label": "adherant nemir abd moumen anes"}, {"code": "411010038", "label": "adherant belatreche rassim yasser"}, {"code": "411010039", "label": "adherant belatrech nassim"}, {"code": "411010040", "label": "adherant fredj abd el rahman"}, {"code": "411010041", "label": "adherant boukabous ahmed yassine"}, {"code": "411010042", "label": "adherant oukil abd el ouadoud"}, {"code": "411010043", "label": "adherant boussaidani abd el rahman"}, {"code": "411010044", "label": "adherant labandji ayad abd elssalem"}, {"code": "411010045", "label": "Adherant mazouzi yasser"}, {"code": "411010046", "label": "Adherant mazouzi akram"}, {"code": "411010047", "label": "adherant karouni mohamed hossam eddine "}, {"code": "411010048", "label": "adherant bouchnak sami idriss"}, {"code": "411010049", "label": "adherant chabi mahdi "}, {"code": "411010050", "label": "adherant djaadi ilyass chahine"}, {"code": "411010051", "label": "adherant cherif ahmed"}, {"code": "411010052", "label": "adherant radjai iyad"}, {"code": "411010053", "label": "adherant khalfi ouail abd ellah"}, {"code": "411010054", "label": "adherant amrani abd el rahim"}, {"code": "411010055", "label": "adherant rouibi djad"}, {"code": "411010056", "label": "adherant tas mohamed akram"}, {"code": "411010057", "label": "adherant saadaoui anes zaid"}, {"code": "411010058", "label": "adherant lounici mohamed"}, {"code": "411010059", "label": "adherant malki aymen"}, {"code": "411010060", "label": "adherant amrani djaouad"}, {"code": "411010061", "label": "adherant bachi mohamed amine"}, {"code": "411010062", "label": "adherant niyar youcef"}, {"code": "411010063", "label": "adherant saadoudi iyad"}, {"code": "411010064", "label": "adherant nasef nassim"}, {"code": "411010065", "label": "adherant sayoud adem"}, {"code": "411010066", "label": "adherant kertous mohamed amine"}, {"code": "411010067", "label": "adherant hambli ilyas mohamed adem"}, {"code": "411010068", "label": "adherant amrani alaa eddine"}, {"code": "411010069", "label": "adherant maidi abd elillah"}, {"code": "411010070", "label": "adherant maidi amir sif eleddine"}, {"code": "411010071", "label": "adherant hamadache mohamed amir"}, {"code": "411010072", "label": "adherant aliouache anes"}, {"code": "411010073", "label": "adherant aliouache nazim nacer eddine"}, {"code": "411010074", "label": "adherant aliouache mohamed fadi"}, {"code": "411010075", "label": "Adherant oukil adem"}, {"code": "411010076", "label": "adherant oukil taki"}, {"code": "411010077", "label": "adherant roumene mohamed anes "}, {"code": "411010078", "label": "Adherant mouhouche ahmed idriss "}, {"code": "411010079", "label": "adherant taha ilyass"}, {"code": "411010080", "label": "adherant mouhouche mohamed ameur"}, {"code": "411010081", "label": "adherant mouhouche anes"}, {"code": "411010082", "label": "adherant mouhouche mahdi abd elhamid"}, {"code": "411010083", "label": "adherant janane mohamed abd elmalek"}, {"code": "411010084", "label": "adherant ferhat abd elghani"}, {"code": "411010085", "label": "Adherant hini rayenne"}, {"code": "411010086", "label": "adherant moknin abd erraouf"}, {"code": "411010087", "label": "adherant tigrine abd eljalil"}, {"code": "411010088", "label": "adherant zrarek wassim raid"}, {"code": "411010089", "label": "adherant boussahaki riad"}, {"code": "411010090", "label": "adherant chilali akrem"}, {"code": "411010091", "label": "adherant ghazel mohamed yassine"}, {"code": "411010092", "label": "Adherant teur adel"}, {"code": "411010093", "label": "adherant teur djaoued"}, {"code": "411010094", "label": "adherant kandi youcef"}, {"code": "411010095", "label": "adherant khadhar raid    "}, {"code": "411010096", "label": "adherant hadjal raid mohamed"}, {"code": "411010097", "label": "adherant driche mahdi"}, {"code": "411010098", "label": "ADHERANT CHIKH YANES"}, {"code": "411010099", "label": "adherant khaloufi imad"}, {"code": "411010100", "label": "Aderant bouzidi ouail"}, {"code": "411010101", "label": "adherant bouhali mohamed rassim"}, {"code": "411010102", "label": "adherant amrani abd erhman"}, {"code": "411010103", "label": "adherant tass haithem"}, {"code": "411010104", "label": "adherant guenoune abd elbariaa"}, {"code": "411010105", "label": "adherant ait messaoud assil"}, {"code": "411010106", "label": "adherant khelili khaled"}, {"code": "411010107", "label": "adherant khelili chihab"}, {"code": "411010108", "label": "adherant hamana mohamed islam"}, {"code": "411010109", "label": "adherant barahmi mohamed mishal"}, {"code": "411010110", "label": "adherant nacef djaoued"}, {"code": "411010111", "label": "adherant achich taym"}, {"code": "411010112", "label": "adherant bouchemla louai abd el rahman"}, {"code": "411010113", "label": "adherant boudjaadi saber"}, {"code": "411010114", "label": "adherant laaribi mohamed islam"}, {"code": "411010115", "label": "adherant massaoudi mohamed achref"}, {"code": "411010116", "label": "ADHERANT BABA KHOYA MOHAMED ISLAM"}];
   const today = new Date().toISOString().slice(0, 10);
@@ -67,6 +67,7 @@ $('loginBtn').onclick = async () => {
 
   async function loadAll() {
     await loadAccounts();
+    await loadJournals();
     await Promise.all([loadEntries(), loadStock()]);
     $('entryForm').elements.date_ecriture.value = today;
     $('moveForm').elements.date_mouvement.value = today;
@@ -83,6 +84,40 @@ $('loginBtn').onclick = async () => {
     }
     renderPlanComptable();
   }
+
+  async function loadJournals() {
+    const { data, error } = await sb.from('journaux').select('id,code,libelle,type_journal,actif').eq('actif', true).order('code');
+    if (error) {
+      journals = [];
+      msg('journalMsg', 'Chargement des journaux impossible : ' + error.message + '. Exécutez d’abord le script supabase/migration_journaux.sql dans Supabase.', 'danger');
+      $('entryForm').elements.journal_id.innerHTML = '<option value="">Table des journaux non configurée</option>';
+      return;
+    }
+    journals = data || [];
+    $('entryForm').elements.journal_id.innerHTML = '<option value="">Sélectionner le journal approprié</option>' + journals.map(j => `<option value="${esc(j.id)}">${esc(j.code)} – ${esc(j.libelle)}</option>`).join('');
+    $('journalRows').innerHTML = journals.map(j => `<tr><td>${esc(j.code)}</td><td>${esc(j.libelle)}</td><td>${esc(j.type_journal || '—')}</td><td>Actif</td></tr>`).join('') || '<tr><td colspan="4">Aucun journal actif.</td></tr>';
+    msg('journalMsg', journals.length + ' journal(aux) actif(s). Chaque nouvelle écriture doit être affectée à l’un d’eux.', 'success');
+  }
+
+  function journalLabel(id) {
+    const journal = journals.find(j => String(j.id) === String(id));
+    return journal ? journal.code + ' – ' + journal.libelle : 'À affecter';
+  }
+
+  $('journalForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const f = new FormData(ev.currentTarget);
+    const code = String(f.get('code') || '').trim().toUpperCase();
+    const libelle = String(f.get('libelle') || '').trim();
+    const type = String(f.get('type_journal') || '').trim();
+    if (!code || !libelle || !type) { msg('journalMsg', 'Renseignez le code, le nom et le type du journal.', 'danger'); return; }
+    if (journals.some(j => j.code.toUpperCase() === code)) { msg('journalMsg', 'Ce code journal existe déjà.', 'danger'); return; }
+    const { error } = await sb.from('journaux').insert({ code, libelle, type_journal: type, actif: true });
+    if (error) { msg('journalMsg', 'Création du journal impossible : ' + error.message, 'danger'); return; }
+    ev.currentTarget.reset();
+    await loadJournals();
+    msg('journalMsg', 'Journal ' + code + ' ajouté. Il est maintenant disponible dans la saisie.', 'success');
+  };
 
   function renderPlanComptable() {
     const query = ($('accountSearch')?.value || '').trim().toLocaleLowerCase('fr');
@@ -133,10 +168,10 @@ $('loginBtn').onclick = async () => {
   };
 
   async function loadEntries() {
-    const { data, error } = await sb.from('journal').select('id,date_operation,piece,libelle,compte_debit,compte_credit,montant,observation,origine,statut,created_by,validated_by,validated_at').order('date_operation', { ascending: false }).limit(5000);
+    const { data, error } = await sb.from('journal').select('id,date_operation,piece,libelle,compte_debit,compte_credit,montant,observation,origine,statut,created_by,validated_by,validated_at,journal_id').order('date_operation', { ascending: false }).limit(5000);
     if (error) { msg('entryMsg', 'Chargement du journal : ' + error.message, 'danger'); entries = []; return; }
     entries = data || [];
-    $('entries').innerHTML = entries.map(e => `<tr><td>${esc(e.date_operation)}</td><td>${esc(e.piece)}</td><td>${esc(e.libelle)}</td><td>${esc(e.compte_debit)}</td><td>${esc(e.compte_credit)}</td><td>${money(e.montant)}</td><td>${esc(e.statut)}</td><td>${e.statut === 'brouillon' ? `<button type="button" class="secondary" data-edit="${esc(e.id)}">Modifier</button> <button type="button" class="secondary" data-valid="${esc(e.id)}">Valider</button> <button type="button" class="danger" data-delete="${esc(e.id)}">Supprimer</button>` : '<span class="muted">Écriture validée – non modifiable ni supprimable</span>'}</td></tr>`).join('');
+    $('entries').innerHTML = entries.map(e => `<tr><td>${esc(e.date_operation)}</td><td>${esc(journalLabel(e.journal_id))}</td><td>${esc(e.piece)}</td><td>${esc(e.libelle)}</td><td>${esc(e.compte_debit)}</td><td>${esc(e.compte_credit)}</td><td>${money(e.montant)}</td><td>${esc(e.statut)}</td><td>${e.statut === 'brouillon' ? `<button type="button" class="secondary" data-edit="${esc(e.id)}">Modifier</button> <button type="button" class="secondary" data-valid="${esc(e.id)}">Valider</button> <button type="button" class="danger" data-delete="${esc(e.id)}">Supprimer</button>` : '<span class="muted">Écriture validée – non modifiable ni supprimable</span>'}</td></tr>`).join('');
     document.querySelectorAll('[data-valid]').forEach(b => b.onclick = () => validateEntry(b.dataset.valid));
     document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editEntry(b.dataset.edit));
     document.querySelectorAll('[data-delete]').forEach(b => b.onclick = () => deleteEntry(b.dataset.delete));
@@ -178,13 +213,15 @@ $('loginBtn').onclick = async () => {
   $('entryForm').onsubmit = async ev => {
     ev.preventDefault();
     const f = new FormData(ev.target), debit = String(f.get('debit')), credit = String(f.get('credit')), amount = Number(f.get('montant'));
+    const journalId = String(f.get('journal_id') || '');
+    if (!journals.some(j => String(j.id) === journalId && j.actif)) { msg('entryMsg', 'Sélectionnez obligatoirement un journal actif pour cette écriture.', 'danger'); return; }
     if (!debit || !credit || debit === credit) { msg('entryMsg', 'Sélectionnez deux comptes différents.', 'danger'); return; }
     if (!(amount > 0) || !Number.isFinite(amount)) { msg('entryMsg', 'Le montant doit être strictement positif.', 'danger'); return; }
     if (!accounts.some(a => a.numero_compte === debit) || !accounts.some(a => a.numero_compte === credit)) { msg('entryMsg', 'Un compte sélectionné ne figure plus dans le plan comptable actif.', 'danger'); return; }
     let period;
     try { period = await getOpenPeriod(f.get('date_ecriture')); } catch (e) { msg('entryMsg', 'Vérification de la période impossible : ' + e.message, 'danger'); return; }
     if (!period) { msg('entryMsg', 'Aucune période comptable ouverte ne couvre cette date. Vérifiez la table periodes.', 'danger'); return; }
-    const row = { date_operation: f.get('date_ecriture'), piece: f.get('numero_piece'), libelle: f.get('libelle'), compte_debit: debit, compte_credit: credit, montant: amount, observation: f.get('observation') || null };
+    const row = { date_operation: f.get('date_ecriture'), piece: f.get('numero_piece'), libelle: f.get('libelle'), journal_id: journalId, compte_debit: debit, compte_credit: credit, montant: amount, observation: f.get('observation') || null };
     if (editingEntryId) {
       const id = editingEntryId;
       const { data, error } = await sb.from('journal').update(row).eq('id', id).eq('statut', 'brouillon').select('id').maybeSingle();
@@ -216,6 +253,7 @@ $('loginBtn').onclick = async () => {
     form.elements.date_ecriture.value = entry.date_operation || '';
     form.elements.numero_piece.value = entry.piece || '';
     form.elements.libelle.value = entry.libelle || '';
+    form.elements.journal_id.value = String(entry.journal_id || '');
     form.elements.debit.value = String(entry.compte_debit || '');
     form.elements.credit.value = String(entry.compte_credit || '');
     form.elements.montant.value = entry.montant ?? '';
@@ -306,7 +344,7 @@ $('loginBtn').onclick = async () => {
   }
   function reportRows() {
     const year = $('reportYear').value;
-    return entries.filter(e => e.statut === 'validee' && String(e.date_operation).startsWith(year)).map(e => ({ Date:e.date_operation, Piece:e.piece, Libelle:e.libelle, Debit:e.compte_debit, Credit:e.compte_credit, Montant:Number(e.montant) }));
+    return entries.filter(e => e.statut === 'validee' && String(e.date_operation).startsWith(year)).map(e => ({ Date:e.date_operation, Journal:journalLabel(e.journal_id), Piece:e.piece, Libelle:e.libelle, Debit:e.compte_debit, Credit:e.compte_credit, Montant:Number(e.montant) }));
   }
   $('exportJournalXlsx').onclick = () => downloadXlsx('Journal_SML', reportRows(), 'Journal');
   function periodEntries(year) { return entries.filter(e => e.statut === 'validee' && String(e.date_operation || '').startsWith(String(year))); }
@@ -365,8 +403,8 @@ $('loginBtn').onclick = async () => {
   $('exportJournalDocx').onclick = async () => {
     if (!window.docx) { msg('reportMsg', 'La bibliothèque Word n’est pas chargée.', 'danger'); return; }
     const rows = reportRows(), { Document, Packer, Paragraph, Table, TableRow, TableCell, WidthType } = docx;
-    const body = rows.map(r => [r.Date,r.Piece,r.Libelle,r.Debit,r.Credit,money(r.Montant)].map(v => new TableCell({ children:[new Paragraph(String(v ?? ''))] })));
-    const head = ['Date','Pièce','Libellé','Débit','Crédit','Montant'].map(v => new TableCell({ children:[new Paragraph({text:v,bold:true})] }));
+    const body = rows.map(r => [r.Date,r.Journal,r.Piece,r.Libelle,r.Debit,r.Credit,money(r.Montant)].map(v => new TableCell({ children:[new Paragraph(String(v ?? ''))] })));
+    const head = ['Date','Journal','Pièce','Libellé','Débit','Crédit','Montant'].map(v => new TableCell({ children:[new Paragraph({text:v,bold:true})] }));
     const table = new Table({ width:{size:100,type:WidthType.PERCENTAGE}, rows:[new TableRow({children:head}), ...body.map(cells => new TableRow({children:cells}))] });
     const d = new Document({ sections:[{ children:[new Paragraph({text:'ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)',heading:1}),new Paragraph({text:'Journal comptable – Exercice '+$('reportYear').value,heading:2}),table] }] });
     saveBlob(await Packer.toBlob(d), 'Journal_SML_' + $('reportYear').value + '.docx');
@@ -389,7 +427,7 @@ $('loginBtn').onclick = async () => {
         const debit = String(e.compte_debit) === String(account) ? Number(e.montant || 0) : 0;
         const credit = String(e.compte_credit) === String(account) ? Number(e.montant || 0) : 0;
         running += debit - credit;
-        return {Date:e.date_operation, Piece:e.piece, Libelle:e.libelle, Debit:debit, Credit:credit, Solde:running};
+        return {Date:e.date_operation, Journal:journalLabel(e.journal_id), Piece:e.piece, Libelle:e.libelle, Debit:debit, Credit:credit, Solde:running};
       });
   }
   function ledgerBalanceColumns(balance) {
@@ -408,7 +446,7 @@ $('loginBtn').onclick = async () => {
       const total = rows.reduce((v,r)=>({d:v.d+r.Debit,c:v.c+r.Credit}),{d:0,c:0});
       return {account, designation:acc?.designation || '', rows, total, closing:rows.length ? rows[rows.length-1].Solde : 0};
     });
-    $('ledgerResult').innerHTML = groups.map(g => `<section class="ledger-account"><h3>${esc(g.account)} – ${esc(g.designation)}</h3>${g.rows.length ? `<table><thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde débiteur (DA)</th><th>Solde créditeur (DA)</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td>${esc(r.Date)}</td><td>${esc(r.Piece)}</td><td>${esc(r.Libelle)}</td><td>${money(r.Debit)}</td><td>${money(r.Credit)}</td><td>${money(ledgerBalanceColumns(r.Solde).Solde_Debiteur)}</td><td>${money(ledgerBalanceColumns(r.Solde).Solde_Crediteur)}</td></tr>`).join('')}<tr><th colspan="3">TOTAL</th><th>${money(g.total.d)}</th><th>${money(g.total.c)}</th><th>${money(ledgerBalanceColumns(g.closing).Solde_Debiteur)}</th><th>${money(ledgerBalanceColumns(g.closing).Solde_Crediteur)}</th></tr></tbody></table>` : '<p class="muted">Aucun mouvement validé pour ce compte sur cet exercice.</p>'}</section>`).join('');
+    $('ledgerResult').innerHTML = groups.map(g => `<section class="ledger-account"><h3>${esc(g.account)} – ${esc(g.designation)}</h3>${g.rows.length ? `<table><thead><tr><th>Date</th><th>Journal</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde débiteur (DA)</th><th>Solde créditeur (DA)</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td>${esc(r.Date)}</td><td>${esc(r.Journal)}</td><td>${esc(r.Piece)}</td><td>${esc(r.Libelle)}</td><td>${money(r.Debit)}</td><td>${money(r.Credit)}</td><td>${money(ledgerBalanceColumns(r.Solde).Solde_Debiteur)}</td><td>${money(ledgerBalanceColumns(r.Solde).Solde_Crediteur)}</td></tr>`).join('')}<tr><th colspan="3">TOTAL</th><th>${money(g.total.d)}</th><th>${money(g.total.c)}</th><th>${money(ledgerBalanceColumns(g.closing).Solde_Debiteur)}</th><th>${money(ledgerBalanceColumns(g.closing).Solde_Crediteur)}</th></tr></tbody></table>` : '<p class="muted">Aucun mouvement validé pour ce compte sur cet exercice.</p>'}</section>`).join('');
     const movementCount = groups.reduce((n,g)=>n+g.rows.length,0);
     msg('ledgerMsg', `${selected.length} compte(s) affiché(s) – ${movementCount} mouvement(s) validé(s) – Exercice ${year}. Chaque compte conserve son calcul de solde cumulatif interne ; l’affichage distingue les soldes débiteurs et créditeurs.`, 'success');
     return groups;
@@ -430,8 +468,8 @@ $('loginBtn').onclick = async () => {
     const children=[new Paragraph({text:'ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)',heading:1}),new Paragraph({text:'GRAND LIVRE – Exercice '+$('ledgerYear').value,heading:2})];
     for (const g of groups) {
       children.push(new Paragraph({text:g.account+' – '+g.designation,heading:3}));
-      const head=['Date','Pièce','Libellé','Débit (DA)','Crédit (DA)','Solde débiteur (DA)','Solde créditeur (DA)'].map(v=>new TableCell({children:[new Paragraph({text:v,bold:true})]}));
-      const body=g.rows.map(r=>[r.Date,r.Piece,r.Libelle,money(r.Debit),money(r.Credit),money(ledgerBalanceColumns(r.Solde).Solde_Debiteur),money(ledgerBalanceColumns(r.Solde).Solde_Crediteur)].map(v=>new TableCell({children:[new Paragraph(String(v??''))]})));
+      const head=['Date','Journal','Pièce','Libellé','Débit (DA)','Crédit (DA)','Solde débiteur (DA)','Solde créditeur (DA)'].map(v=>new TableCell({children:[new Paragraph({text:v,bold:true})]}));
+      const body=g.rows.map(r=>[r.Date,r.Journal,r.Piece,r.Libelle,money(r.Debit),money(r.Credit),money(ledgerBalanceColumns(r.Solde).Solde_Debiteur),money(ledgerBalanceColumns(r.Solde).Solde_Crediteur)].map(v=>new TableCell({children:[new Paragraph(String(v??''))]})));
       body.push(['TOTAL','','',money(g.total.d),money(g.total.c),money(ledgerBalanceColumns(g.closing).Solde_Debiteur),money(ledgerBalanceColumns(g.closing).Solde_Crediteur)].map(v=>new TableCell({children:[new Paragraph(String(v))]})));
       const table=new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({children:head}),...body.map(c=>new TableRow({children:c}))]});
       children.push(table);
@@ -474,7 +512,7 @@ $('loginBtn').onclick = async () => {
         return `<tr><td>${esc(r.Date)}</td><td>${esc(r.Piece)}</td><td class="label">${esc(r.Libelle)}</td><td>${money(r.Debit)}</td><td>${money(r.Credit)}</td><td>${money(b.Solde_Debiteur)}</td><td>${money(b.Solde_Crediteur)}</td></tr>`;
       }).join('');
       const closing = ledgerBalanceColumns(g.closing);
-      return `<section class="account"><h2>${esc(g.account)} – ${esc(g.designation)}</h2><table><thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde débiteur (DA)</th><th>Solde créditeur (DA)</th></tr></thead><tbody>${rows}<tr class="total"><th colspan="3">TOTAL</th><th>${money(g.total.d)}</th><th>${money(g.total.c)}</th><th>${money(closing.Solde_Debiteur)}</th><th>${money(closing.Solde_Crediteur)}</th></tr></tbody></table>${g.rows.length ? '' : '<p>Aucun mouvement validé pour ce compte sur cet exercice.</p>'}</section>`;
+      return `<section class="account"><h2>${esc(g.account)} – ${esc(g.designation)}</h2><table><thead><tr><th>Date</th><th>Journal</th><th>Pièce</th><th>Libellé</th><th>Débit (DA)</th><th>Crédit (DA)</th><th>Solde débiteur (DA)</th><th>Solde créditeur (DA)</th></tr></thead><tbody>${rows}<tr class="total"><th colspan="3">TOTAL</th><th>${money(g.total.d)}</th><th>${money(g.total.c)}</th><th>${money(closing.Solde_Debiteur)}</th><th>${money(closing.Solde_Crediteur)}</th></tr></tbody></table>${g.rows.length ? '' : '<p>Aucun mouvement validé pour ce compte sur cet exercice.</p>'}</section>`;
     }).join('');
     w.document.open();
     w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Grand Livre SML – ${esc(year)}</title><style>
