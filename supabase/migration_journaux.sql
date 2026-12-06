@@ -12,6 +12,7 @@ create table if not exists public.journaux (
 );
 insert into public.journaux (code, libelle, type_journal, actif) values
   ('ACH', 'Journal des achats', 'achats', true),
+  ('COT', 'Journal des cotisations', 'cotisation', true),
   ('VEN', 'Journal des ventes et recettes', 'ventes_recettes', true),
   ('BQ', 'Journal de banque', 'banque', true),
   ('CAI', 'Journal de caisse', 'caisse', true),
