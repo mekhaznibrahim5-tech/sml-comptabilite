@@ -391,7 +391,7 @@ $('loginBtn').onclick = async () => {
     }, { actif:0, dettes:0, autresCapitaux:0 });
     const resultBilan = balanceDetails.actif - balanceDetails.dettes - balanceDetails.autresCapitaux;
     const ecartMethodes = result - resultBilan;
-    const bilanReconciled = Math.abs(ecartMethodes) < 0.01;
+    const bilanReconciled = Math.round((Math.abs(ecartMethodes) + Number.EPSILON) * 100) / 100 === 0;
     const journalRows = [...journalTotals.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr'));
     const journalBalanced = journalRows.every(x => Math.abs(x.debit-x.credit) < 0.005);
     const overallBalanced = Math.abs(debitNet-creditNet) < 0.005;
@@ -411,7 +411,7 @@ $('loginBtn').onclick = async () => {
       '<p>Dettes (soldes créditeurs des comptes de dettes et des classes 4 et 5) : <b>'+money(balanceDetails.dettes)+' DA</b></p>' +
       '<p>Autres capitaux propres (classe 1, hors comptes 12) : <b>'+money(balanceDetails.autresCapitaux)+' DA</b></p>' +
       '<p><b>Résultat selon le bilan = Actif − Dettes − Autres capitaux propres : '+(resultBilan>=0?'Bénéfice':'Perte')+' de '+money(Math.abs(resultBilan))+' DA</b></p>' +
-      '<p><b>Écart entre les deux méthodes : '+money(ecartMethodes)+' DA – '+(bilanReconciled?'Rapprochement conforme':'ANOMALIE À ANALYSER')+'</b></p>' +
+      '<p><b>Écart entre les deux méthodes : '+money(ecartMethodes)+' DA – '+(bilanReconciled?'Rapprochement conforme':'ANOMALIE À ANALYSER (tolérance autorisée : 0,00 DA)')+'</b></p>' +
       '<h4>4. Soldes des comptes de bilan (classes 1 à 5)</h4>' +
       '<div class="scroll"><table><thead><tr><th>Compte</th><th>Désignation</th><th>Total débit</th><th>Total crédit</th><th>Solde débiteur</th><th>Solde créditeur</th></tr></thead><tbody>' +
       rows.map(x=>'<tr><td>'+esc(x.number)+'</td><td>'+esc(x.label)+'</td><td>'+money(x.debit)+'</td><td>'+money(x.credit)+'</td><td>'+money(Math.max(0,x.solde))+'</td><td>'+money(Math.max(0,-x.solde))+'</td></tr>').join('') +
