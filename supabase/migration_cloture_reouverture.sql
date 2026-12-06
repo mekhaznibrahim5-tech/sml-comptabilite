@@ -82,11 +82,11 @@ begin
     raise exception 'Rapprochement non conforme : résultat classe 6/7 = % DA ; méthode du bilan = % DA.',result_amount,result_balance;
   end if;
 
-  if result_amount>=0 then
+  if result_amount>0 then
     insert into public.journal(date_operation,piece,libelle,journal_id,compte_debit,compte_credit,montant,observation,origine,statut,created_by,validated_by,validated_at)
-    values(d2,'CLOT-'||y,'Clôture du résultat bénéficiaire – exercice '||y,reo,p_compte_classe12,result_account,abs(result_amount),
+    values(d2,'CLOT-'||y,'Clôture du résultat bénéficiaire – exercice '||y,reo,p_compte_classe12,result_account,result_amount,
       '[SML-CLOTURE:'||y||']','automatique','validee',auth.uid(),auth.uid(),now());
-  else
+  elsif result_amount<0 then
     insert into public.journal(date_operation,piece,libelle,journal_id,compte_debit,compte_credit,montant,observation,origine,statut,created_by,validated_by,validated_at)
     values(d2,'CLOT-'||y,'Clôture du résultat déficitaire – exercice '||y,reo,result_account,p_compte_classe12,abs(result_amount),
       '[SML-CLOTURE:'||y||']','automatique','validee',auth.uid(),auth.uid(),now());
