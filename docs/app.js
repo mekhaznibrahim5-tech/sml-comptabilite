@@ -394,7 +394,11 @@ $('loginBtn').onclick = async () => {
     const bilanReconciled = Math.round((Math.abs(ecartMethodes) + Number.EPSILON) * 100) / 100 === 0;
     const journalRows = [...journalTotals.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr'));
     const journalBalanced = journalRows.every(x => Math.abs(x.debit-x.credit) < 0.005);
-    const overallBalanced = Math.abs(debitNet-creditNet) < 0.005;
+    // Contrôle global de la balance : comparer les mouvements de toutes les classes,
+    // et non les seuls soldes nets des classes 1 à 5 (qui excluent le résultat non clôturé).
+    const totalDebitMovements = [...accountTotals.values()].reduce((s,x) => s + x.debit, 0);
+    const totalCreditMovements = [...accountTotals.values()].reduce((s,x) => s + x.credit, 0);
+    const overallBalanced = Math.abs(totalDebitMovements-totalCreditMovements) < 0.005;
     $('exercisePreview').innerHTML =
       '<h3>Contrôle comptable – Exercice ' + esc(year) + ' (' + esc(startDate) + ' au ' + esc(endDate) + ')</h3>' +
       '<p>Écritures validées : <b>' + periodEntriesForYear.length + '</b> · Brouillons en attente : <b>' + drafts.length + '</b></p>' +
@@ -417,10 +421,11 @@ $('loginBtn').onclick = async () => {
       rows.map(x=>'<tr><td>'+esc(x.number)+'</td><td>'+esc(x.label)+'</td><td>'+money(x.debit)+'</td><td>'+money(x.credit)+'</td><td>'+money(Math.max(0,x.solde))+'</td><td>'+money(Math.max(0,-x.solde))+'</td></tr>').join('') +
       (rows.length?'':'<tr><td colspan="6">Aucun solde de bilan à reprendre.</td></tr>') +
       '</tbody><tfoot><tr><th colspan="4">Totaux des soldes nets</th><th>'+money(debitNet)+'</th><th>'+money(creditNet)+'</th></tr></tfoot></table></div>' +
+      '<p><b>Total mouvements débit (toutes classes) : '+money(totalDebitMovements)+' DA · Total mouvements crédit (toutes classes) : '+money(totalCreditMovements)+' DA · '+(overallBalanced?'Balance générale équilibrée':'Balance générale déséquilibrée')+'</b></p>' +
       '<p class="muted">Le rapprochement compare le résultat des classes 6 et 7 au calcul Actif − Dettes − Autres capitaux propres. Les comptes 12 sont exclus des autres capitaux propres afin de ne pas intégrer deux fois le résultat de l’exercice. Vérifier le classement des comptes, les écritures d’inventaire, les amortissements, provisions et régularisations avant toute clôture. Ce contrôle est un indicateur de cohérence et ne remplace pas la validation du bilan selon le plan comptable du club.</p>';
     if (drafts.length) msg('exerciseMsg','Contrôle incomplet : '+drafts.length+' brouillon(s) restent à traiter avant clôture.','danger');
     else if (anomalies.length) msg('exerciseMsg','Anomalies détectées : '+anomalies.length+' écriture(s) ou journal(aux) à vérifier.','danger');
-    else if (!journalBalanced || !overallBalanced) msg('exerciseMsg','Contrôle non conforme : vérifier l’équilibre des journaux et des soldes de bilan.','danger');
+    else if (!journalBalanced || !overallBalanced || !bilanReconciled) msg('exerciseMsg','Contrôle non conforme : '+(!journalBalanced?'équilibre des journaux. ':'')+(!overallBalanced?'balance générale des mouvements. ':'')+(!bilanReconciled?'écart entre résultat des classes 6/7 et méthode du bilan (tolérance 0,00 DA).':''),'danger');
     else msg('exerciseMsg','Journaux équilibrés. Résultat calculé : '+(result>=0?'bénéfice ':'perte ')+money(Math.abs(result))+' DA. Les écritures d’inventaire et de régularisation doivent être confirmées avant clôture.','success');
   };
 
