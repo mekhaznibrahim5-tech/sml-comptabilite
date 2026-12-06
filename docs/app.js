@@ -226,9 +226,77 @@ $('loginBtn').onclick = async () => {
   function renderPlanComptable() {
     const query = ($('accountSearch')?.value || '').trim().toLocaleLowerCase('fr');
     const rows = accounts.filter(a => !query || String(a.numero_compte).toLowerCase().includes(query) || String(a.designation).toLocaleLowerCase('fr').includes(query) || String(a.type_compte || '').toLocaleLowerCase('fr').includes(query));
-    $('accountRows').innerHTML = rows.map(a => `<tr><td>${esc(a.numero_compte)}</td><td>${esc(a.designation)}</td><td>${esc(a.type_compte || '—')}</td><td>Actif</td></tr>`).join('') || '<tr><td colspan="4">Aucun compte correspondant.</td></tr>';
+    $('accountRows').innerHTML = rows.map(a => `<tr><td>${esc(a.numero_compte)}</td><td>${esc(a.designation)}</td><td>${esc(a.type_compte || '—')}</td><td>Actif</td><td><button type="button" class="secondary" data-edit-account="${esc(a.id)}">Modifier</button></td></tr>`).join('') || '<tr><td colspan="5">Aucun compte correspondant.</td></tr>';
+    document.querySelectorAll('[data-edit-account]').forEach(button => button.onclick = () => editAccount(button.dataset.editAccount));
     msg('accountMsg', rows.length + ' compte(s) actif(s) affiché(s) sur ' + accounts.length + '.', '');
   }
+
+  async function editAccount(id) {
+    const account = accounts.find(a => String(a.id) === String(id));
+    if (!account) return;
+    const form = $('accountEditForm');
+    form.elements.id.value = account.id;
+    form.elements.numero_compte.value = account.numero_compte;
+    form.elements.designation.value = account.designation;
+    form.elements.type_compte.value = account.type_compte || '';
+    form.classList.remove('hidden');
+    $('accountEditHelp').textContent = 'Vérification de l’utilisation du compte dans les écritures…';
+    const { count, error } = await sb.from('journal').select('id', { count: 'exact', head: true })
+      .or('compte_debit.eq.' + account.numero_compte + ',compte_credit.eq.' + account.numero_compte);
+    if (error) {
+      form.elements.numero_compte.readOnly = true;
+      $('accountEditHelp').textContent = 'Impossible de vérifier les écritures liées. Par sécurité, le numéro du compte est verrouillé. Le libellé et le type restent modifiables.';
+    } else if ((count || 0) > 0) {
+      form.elements.numero_compte.readOnly = true;
+      $('accountEditHelp').textContent = 'Ce compte est utilisé dans ' + count + ' écriture(s). Son numéro est verrouillé pour préserver les références historiques. Vous pouvez modifier son libellé et son type.';
+    } else {
+      form.elements.numero_compte.readOnly = false;
+      $('accountEditHelp').textContent = 'Aucune écriture ne référence ce compte : son numéro, son libellé et son type peuvent être modifiés.';
+    }
+    form.scrollIntoView({behavior:'smooth',block:'center'});
+  }
+
+  $('cancelAccountEdit').onclick = () => {
+    $('accountEditForm').reset();
+    $('accountEditForm').classList.add('hidden');
+  };
+  $('accountEditForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const form = ev.currentTarget;
+    const id = String(form.elements.id.value || '');
+    const numero = String(form.elements.numero_compte.value || '').trim();
+    const designation = String(form.elements.designation.value || '').trim();
+    const type = String(form.elements.type_compte.value || '').trim();
+    const original = accounts.find(a => String(a.id) === id);
+    if (!original || !numero || !designation || !type) {
+      msg('accountMsg', 'Vérifiez le numéro, le libellé et le type du compte.', 'danger');
+      return;
+    }
+    if (accounts.some(a => String(a.id) !== id && String(a.numero_compte) === numero)) {
+      msg('accountMsg', 'Ce numéro de compte est déjà utilisé par un autre compte.', 'danger');
+      return;
+    }
+    if (type !== String(original.type_compte || '') &&
+        !confirm('Le changement du type peut modifier le classement dans les états financiers. Confirmez-vous cette modification ?')) return;
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      const { error } = await sb.from('comptes').update({
+        numero_compte: numero,
+        designation,
+        type_compte: type
+      }).eq('id', id);
+      if (error) throw error;
+      form.reset();
+      form.classList.add('hidden');
+      await loadAccounts();
+      msg('accountMsg', 'Compte modifié avec succès. Les écritures historiques n’ont pas été modifiées.', 'success');
+    } catch (error) {
+      msg('accountMsg', 'Modification impossible : ' + error.message, 'danger');
+    } finally {
+      submit.disabled = false;
+    }
+  };
 
   $('toggleAccountForm').onclick = () => {
     $('accountForm').classList.toggle('hidden');
