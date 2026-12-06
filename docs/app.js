@@ -107,11 +107,14 @@ $('loginBtn').onclick = async () => {
   $('journalForm').onsubmit = async ev => {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
-    const code = String(f.get('code') || '').trim().toUpperCase();
     const libelle = String(f.get('libelle') || '').trim();
     const type = String(f.get('type_journal') || '').trim();
-    if (!code || !libelle || !type) { msg('journalMsg', 'Renseignez le code, le nom et le type du journal.', 'danger'); return; }
-    if (journals.some(j => j.code.toUpperCase() === code)) { msg('journalMsg', 'Ce code journal existe déjà.', 'danger'); return; }
+    const codeByType = { achats: 'ACH', cotisation: 'COT', banque: 'BQ', caisse: 'CAI', paie: 'PAIE', operations_diverses: 'OD', general: 'GEN', ventes_recettes: 'VEN' };
+    const baseCode = codeByType[type] || '';
+    if (!libelle || !type || !baseCode) { msg('journalMsg', 'Renseignez le nom et le type du journal.', 'danger'); return; }
+    let code = baseCode;
+    let suffix = 2;
+    while (journals.some(j => j.code.toUpperCase() === code)) code = baseCode + suffix++;
     const { error } = await sb.from('journaux').insert({ code, libelle, type_journal: type, actif: true });
     if (error) { msg('journalMsg', 'Création du journal impossible : ' + error.message, 'danger'); return; }
     ev.currentTarget.reset();
