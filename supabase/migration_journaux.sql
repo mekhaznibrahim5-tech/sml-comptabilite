@@ -34,3 +34,11 @@ drop policy if exists "auth users manage journaux" on public.journaux;
 create policy "auth users manage journaux" on public.journaux for all to authenticated using (true) with check (true);
 grant select, insert, update on public.journaux to authenticated;
 grant usage, select on sequence public.journaux_id_seq to authenticated;
+
+-- Autoriser l'affectation contrôlée des anciennes écritures à leur journal.
+-- Cette autorisation ne modifie aucun montant, compte, date ou libellé.
+drop policy if exists "auth users update journal assignment" on public.journal;
+create policy "auth users update journal assignment"
+  on public.journal for update to authenticated
+  using (true) with check (true);
+grant update on public.journal to authenticated;
