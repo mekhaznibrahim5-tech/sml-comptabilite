@@ -31,3 +31,4 @@ alter table public.journaux enable row level security;
 drop policy if exists "auth users manage journaux" on public.journaux;
 create policy "auth users manage journaux" on public.journaux for all to authenticated using (true) with check (true);
 grant select, insert, update on public.journaux to authenticated;
+grant usage, select on sequence public.journaux_id_seq to authenticated;
