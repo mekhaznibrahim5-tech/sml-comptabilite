@@ -41,4 +41,4 @@ drop policy if exists "auth users update journal assignment" on public.journal;
 create policy "auth users update journal assignment"
   on public.journal for update to authenticated
   using (true) with check (true);
-grant update on public.journal to authenticated;
+grant update (journal_id) on public.journal to authenticated;
