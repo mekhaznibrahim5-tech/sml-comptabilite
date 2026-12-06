@@ -372,6 +372,26 @@ $('loginBtn').onclick = async () => {
     const resultClass6 = class6Debit - class6Credit;
     const resultClass7 = class7Credit - class7Debit;
     const result = resultClass7 - resultClass6;
+
+    // Deuxième méthode : Actif - Dettes - autres capitaux propres.
+    // Les comptes 12 sont exclus des autres capitaux propres : ils représentent
+    // le résultat de l'exercice ou son affectation, calculé séparément par les classes 6 et 7.
+    const balanceDetails = rows.reduce((totals, x) => {
+      const n = String(x.number);
+      const debitBalance = Math.max(0, x.solde);
+      const creditBalance = Math.max(0, -x.solde);
+      if (/^[2345]/.test(n)) {
+        totals.actif += debitBalance;
+        if (/^[45]/.test(n)) totals.dettes += creditBalance;
+      } else if (/^1/.test(n)) {
+        if (/^1[567]/.test(n)) totals.dettes += creditBalance;
+        else if (/^1[013489]/.test(n)) totals.autresCapitaux += creditBalance;
+      }
+      return totals;
+    }, { actif:0, dettes:0, autresCapitaux:0 });
+    const resultBilan = balanceDetails.actif - balanceDetails.dettes - balanceDetails.autresCapitaux;
+    const ecartMethodes = result - resultBilan;
+    const bilanReconciled = Math.abs(ecartMethodes) < 0.01;
     const journalRows = [...journalTotals.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr'));
     const journalBalanced = journalRows.every(x => Math.abs(x.debit-x.credit) < 0.005);
     const overallBalanced = Math.abs(debitNet-creditNet) < 0.005;
@@ -385,13 +405,19 @@ $('loginBtn').onclick = async () => {
       '<h4>2. Calcul du résultat comptable (classes 6 et 7)</h4>' +
       '<p>Charges nettes – classe 6 : <b>'+money(resultClass6)+' DA</b> (débit '+money(class6Debit)+' – crédit '+money(class6Credit)+')</p>' +
       '<p>Produits nets – classe 7 : <b>'+money(resultClass7)+' DA</b> (crédit '+money(class7Credit)+' – débit '+money(class7Debit)+')</p>' +
-      '<p><b>Résultat de l’exercice : '+(result>=0?'Bénéfice':'Perte')+' de '+money(Math.abs(result))+' DA</b></p>' +
-      '<h4>3. Soldes des comptes de bilan (classes 1 à 5)</h4>' +
+      '<p><b>Résultat de l’exercice – méthode du compte de résultat : '+(result>=0?'Bénéfice':'Perte')+' de '+money(Math.abs(result))+' DA</b></p>' +
+      '<h4>3. Vérification du résultat – Méthode du bilan</h4>' +
+      '<p>Actif (soldes débiteurs des classes 2 à 5) : <b>'+money(balanceDetails.actif)+' DA</b></p>' +
+      '<p>Dettes (soldes créditeurs des comptes de dettes et des classes 4 et 5) : <b>'+money(balanceDetails.dettes)+' DA</b></p>' +
+      '<p>Autres capitaux propres (classe 1, hors comptes 12) : <b>'+money(balanceDetails.autresCapitaux)+' DA</b></p>' +
+      '<p><b>Résultat selon le bilan = Actif − Dettes − Autres capitaux propres : '+(resultBilan>=0?'Bénéfice':'Perte')+' de '+money(Math.abs(resultBilan))+' DA</b></p>' +
+      '<p><b>Écart entre les deux méthodes : '+money(ecartMethodes)+' DA – '+(bilanReconciled?'Rapprochement conforme':'ANOMALIE À ANALYSER')+'</b></p>' +
+      '<h4>4. Soldes des comptes de bilan (classes 1 à 5)</h4>' +
       '<div class="scroll"><table><thead><tr><th>Compte</th><th>Désignation</th><th>Total débit</th><th>Total crédit</th><th>Solde débiteur</th><th>Solde créditeur</th></tr></thead><tbody>' +
       rows.map(x=>'<tr><td>'+esc(x.number)+'</td><td>'+esc(x.label)+'</td><td>'+money(x.debit)+'</td><td>'+money(x.credit)+'</td><td>'+money(Math.max(0,x.solde))+'</td><td>'+money(Math.max(0,-x.solde))+'</td></tr>').join('') +
       (rows.length?'':'<tr><td colspan="6">Aucun solde de bilan à reprendre.</td></tr>') +
       '</tbody><tfoot><tr><th colspan="4">Totaux des soldes nets</th><th>'+money(debitNet)+'</th><th>'+money(creditNet)+'</th></tr></tfoot></table></div>' +
-      '<p class="muted">Le résultat est calculé selon la différence entre les produits nets (classe 7) et les charges nettes (classe 6). Il ne correspond jamais à un écart Débit/Crédit. Vérifier que toutes les écritures d’inventaire et de régularisation sont saisies et validées avant clôture.</p>';
+      '<p class="muted">Le rapprochement compare le résultat des classes 6 et 7 au calcul Actif − Dettes − Autres capitaux propres. Les comptes 12 sont exclus des autres capitaux propres afin de ne pas intégrer deux fois le résultat de l’exercice. Vérifier le classement des comptes, les écritures d’inventaire, les amortissements, provisions et régularisations avant toute clôture. Ce contrôle est un indicateur de cohérence et ne remplace pas la validation du bilan selon le plan comptable du club.</p>';
     if (drafts.length) msg('exerciseMsg','Contrôle incomplet : '+drafts.length+' brouillon(s) restent à traiter avant clôture.','danger');
     else if (anomalies.length) msg('exerciseMsg','Anomalies détectées : '+anomalies.length+' écriture(s) ou journal(aux) à vérifier.','danger');
     else if (!journalBalanced || !overallBalanced) msg('exerciseMsg','Contrôle non conforme : vérifier l’équilibre des journaux et des soldes de bilan.','danger');
