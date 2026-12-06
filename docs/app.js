@@ -68,7 +68,7 @@ $('loginBtn').onclick = async () => {
   async function loadAll() {
     await loadAccounts();
     await loadJournals();
-    await Promise.all([loadEntries(), loadStock()]);
+    await Promise.all([loadEntries(), loadStock(), loadPeriods()]);
     $('entryForm').elements.date_ecriture.value = today;
     $('moveForm').elements.date_mouvement.value = today;
     await updatePieceCounter();
@@ -207,7 +207,7 @@ $('loginBtn').onclick = async () => {
     const f = new FormData(ev.currentTarget);
     const libelle = String(f.get('libelle') || '').trim();
     const type = String(f.get('type_journal') || '').trim();
-    const codeByType = { achats: 'ACH', cotisation: 'COT', banque: 'BQ', caisse: 'CAI', paie: 'PAIE', operations_diverses: 'OD', general: 'GEN', ventes_recettes: 'VEN' };
+    const codeByType = { achats: 'ACH', cotisation: 'COT', banque: 'BQ', caisse: 'CAI', paie: 'PAIE', operations_diverses: 'OD', general: 'GEN', ventes_recettes: 'VEN', reouverture: 'REO' };
     const baseCode = codeByType[type] || '';
     if (!libelle || !type || !baseCode) { msg('journalMsg', 'Renseignez le nom et le type du journal.', 'danger'); return; }
     let code = baseCode;
@@ -305,6 +305,65 @@ $('loginBtn').onclick = async () => {
     msg('entryMsg', 'Brouillon supprimé avec succès.', 'success');
     await loadEntries();
   }
+
+  let periods = [];
+  async function loadPeriods() {
+    const { data, error } = await sb.from('periodes')
+      .select('id,exercice,date_debut,date_fin,cloturee')
+      .order('date_debut', { ascending: false });
+    if (error) {
+      msg('exerciseMsg', 'Lecture des exercices impossible : ' + error.message, 'danger');
+      periods = [];
+      return;
+    }
+    periods = data || [];
+    const select = $('exercisePeriod');
+    if (select) {
+      select.innerHTML = '<option value="">Choisir une période</option>' +
+        periods.map(p => '<option value="' + esc(p.id) + '">' +
+          esc(p.exercice) + ' (' + esc(p.date_debut) + ' au ' + esc(p.date_fin) + ')' +
+          (p.cloturee ? ' – clôturée' : ' – ouverte') + '</option>').join('');
+    }
+    msg('exerciseMsg', periods.length + ' période(s) comptable(s) trouvée(s).', 'success');
+  }
+
+  $('previewExercise').onclick = async () => {
+    const period = periods.find(p => String(p.id) === String($('exercisePeriod').value));
+    if (!period) { msg('exerciseMsg', 'Sélectionnez une période.', 'danger'); return; }
+    const year = String(period.exercice);
+    const periodEntriesForYear = entries.filter(e =>
+      e.statut === 'validee' && String(e.date_operation || '').slice(0,4) === year);
+    const drafts = entries.filter(e =>
+      e.statut === 'brouillon' && String(e.date_operation || '').slice(0,4) === year);
+    const totals = new Map();
+    for (const e of periodEntriesForYear) {
+      const amount = Number(e.montant || 0);
+      for (const [number, side] of [[String(e.compte_debit), 'debit'], [String(e.compte_credit), 'credit']]) {
+        if (!/^[1-5]/.test(number)) continue;
+        if (!totals.has(number)) {
+          const account = accounts.find(x => String(x.numero_compte) === number);
+          totals.set(number, { number, label: account?.designation || '', debit: 0, credit: 0 });
+        }
+        totals.get(number)[side] += amount;
+      }
+    }
+    const rows = [...totals.values()].map(x => ({...x, solde: x.debit-x.credit}))
+      .filter(x => Math.abs(x.solde) > 0.005)
+      .sort((x,y) => x.number.localeCompare(y.number, 'fr'));
+    const debitNet = rows.reduce((s,x) => s + Math.max(0,x.solde),0);
+    const creditNet = rows.reduce((s,x) => s + Math.max(0,-x.solde),0);
+    $('exercisePreview').innerHTML =
+      '<h3>Prévisualisation des soldes – Exercice ' + esc(year) + '</h3>' +
+      '<p>Écritures validées : <b>' + periodEntriesForYear.length + '</b> · Brouillons en attente : <b>' + drafts.length + '</b></p>' +
+      '<div class="scroll"><table><thead><tr><th>Compte</th><th>Désignation</th><th>Total débit</th><th>Total crédit</th><th>Solde débiteur</th><th>Solde créditeur</th></tr></thead><tbody>' +
+      rows.map(x => '<tr><td>'+esc(x.number)+'</td><td>'+esc(x.label)+'</td><td>'+money(x.debit)+'</td><td>'+money(x.credit)+'</td><td>'+money(Math.max(0,x.solde))+'</td><td>'+money(Math.max(0,-x.solde))+'</td></tr>').join('') +
+      (rows.length ? '' : '<tr><td colspan="6">Aucun solde de bilan à reprendre.</td></tr>') +
+      '</tbody><tfoot><tr><th colspan="4">Totaux des soldes nets</th><th>'+money(debitNet)+'</th><th>'+money(creditNet)+'</th></tr></tfoot></table></div>' +
+      '<p class="muted">Les comptes de classes 6 et 7 sont exclus de cette prévisualisation. Le compte de résultat (12) et les écritures de clôture doivent être traités selon la décision de l’organe compétent avant toute génération des à-nouveaux.</p>';
+    if (drafts.length) msg('exerciseMsg', 'Prévisualisation calculée, mais ' + drafts.length + ' brouillon(s) restent à traiter avant clôture.', 'danger');
+    else if (Math.abs(debitNet-creditNet) > 0.01) msg('exerciseMsg', 'Prévisualisation non équilibrée : écart de ' + money(debitNet-creditNet) + ' DA. Aucun à-nouveau ne peut être généré.', 'danger');
+    else msg('exerciseMsg', 'Prévisualisation équilibrée. Le traitement du compte 12 reste à confirmer avant validation de la clôture.', 'success');
+  };
 
   async function getOpenPeriod(date) {
     const { data, error } = await sb.from('periodes').select('id,exercice,date_debut,date_fin,cloturee').eq('cloturee', false).lte('date_debut', date).gte('date_fin', date).limit(1).maybeSingle();
