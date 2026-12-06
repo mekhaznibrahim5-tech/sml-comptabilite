@@ -50,7 +50,7 @@ begin
   left join public.journaux jo on jo.id=j.journal_id
   left join public.comptes cd on cd.numero_compte=j.compte_debit and cd.actif
   left join public.comptes cc on cc.numero_compte=j.compte_credit and cc.actif
-  where j.date_operation between d1 and d2 and j.statut='validee'
+  where j.date_operation<=d2 and j.statut='validee'
     and (jo.id is null or not jo.actif or cd.id is null or cc.id is null or j.montant<=0 or j.compte_debit=j.compte_credit);
   if invalids>0 then raise exception 'Clôture refusée : % écriture(s) invalide(s).',invalids; end if;
 
@@ -67,7 +67,7 @@ begin
       coalesce(sum(case when j.compte_debit=a.numero_compte then j.montant else 0 end),0)
       -coalesce(sum(case when j.compte_credit=a.numero_compte then j.montant else 0 end),0) solde
     from public.comptes a left join public.journal j
-      on j.statut='validee' and j.date_operation between d1 and d2
+      on j.statut='validee' and j.date_operation<=d2
       and (j.compte_debit=a.numero_compte or j.compte_credit=a.numero_compte)
     where left(a.numero_compte,1) between '1' and '5'
     group by a.numero_compte
@@ -166,7 +166,7 @@ begin
     -sum(case when j.compte_credit=a.numero_compte then j.montant else 0 end)
     -case when a.numero_compte='110012' then result_amount else 0 end,2)
   from public.comptes a left join public.journal j on j.statut='validee'
-    and j.date_operation between d1 and d2 and (j.compte_debit=a.numero_compte or j.compte_credit=a.numero_compte)
+    and j.date_operation<=d2 and (j.compte_debit=a.numero_compte or j.compte_credit=a.numero_compte)
   where left(a.numero_compte,1) between '1' and '5'
   group by a.numero_compte
   having round(sum(case when j.compte_debit=a.numero_compte then j.montant else 0 end)
@@ -177,7 +177,7 @@ begin
     +sum(case when j.compte_credit=a.numero_compte then j.montant else 0 end)
     +case when a.numero_compte='110012' then result_amount else 0 end,2)
   from public.comptes a left join public.journal j on j.statut='validee'
-    and j.date_operation between d1 and d2 and (j.compte_debit=a.numero_compte or j.compte_credit=a.numero_compte)
+    and j.date_operation<=d2 and (j.compte_debit=a.numero_compte or j.compte_credit=a.numero_compte)
   where left(a.numero_compte,1) between '1' and '5'
   group by a.numero_compte
   having round(-sum(case when j.compte_debit=a.numero_compte then j.montant else 0 end)
