@@ -333,38 +333,69 @@ $('loginBtn').onclick = async () => {
     const period = periods.find(p => String(p.id) === String($('exercisePeriod').value));
     if (!period) { msg('exerciseMsg', 'Sélectionnez une période.', 'danger'); return; }
     const year = String(period.exercice);
-    const periodEntriesForYear = entries.filter(e =>
-      e.statut === 'validee' && String(e.date_operation || '').slice(0,4) === year);
-    const drafts = entries.filter(e =>
-      e.statut === 'brouillon' && String(e.date_operation || '').slice(0,4) === year);
-    const totals = new Map();
+    const startDate = String(period.date_debut || year + '-01-01');
+    const endDate = String(period.date_fin || year + '-12-31');
+    const inPeriod = e => String(e.date_operation || '') >= startDate && String(e.date_operation || '') <= endDate;
+    const periodEntriesForYear = entries.filter(e => e.statut === 'validee' && inPeriod(e));
+    const drafts = entries.filter(e => e.statut === 'brouillon' && inPeriod(e));
+    const journalTotals = new Map();
+    const accountTotals = new Map();
+    let class6Debit = 0, class6Credit = 0, class7Debit = 0, class7Credit = 0;
+    const anomalies = [];
     for (const e of periodEntriesForYear) {
       const amount = Number(e.montant || 0);
-      for (const [number, side] of [[String(e.compte_debit), 'debit'], [String(e.compte_credit), 'credit']]) {
-        if (!/^[1-5]/.test(number)) continue;
-        if (!totals.has(number)) {
+      const debit = String(e.compte_debit || ''), credit = String(e.compte_credit || '');
+      const journal = journals.find(j => String(j.id) === String(e.journal_id));
+      const key = journal ? journal.code + ' – ' + journal.libelle : 'Journal non identifié';
+      if (!journal || !journal.actif) anomalies.push('Journal absent ou inactif – pièce ' + (e.piece || e.id));
+      if (!(amount > 0) || !Number.isFinite(amount) || !debit || !credit || debit === credit) anomalies.push('Écriture invalide – pièce ' + (e.piece || e.id));
+      if (!journalTotals.has(key)) journalTotals.set(key, { label:key, debit:0, credit:0, count:0 });
+      const jt = journalTotals.get(key); jt.debit += amount; jt.credit += amount; jt.count++;
+      for (const [number, side] of [[debit,'debit'],[credit,'credit']]) {
+        if (!accountTotals.has(number)) {
           const account = accounts.find(x => String(x.numero_compte) === number);
-          totals.set(number, { number, label: account?.designation || '', debit: 0, credit: 0 });
+          accountTotals.set(number, { number, label:account?.designation || '', debit:0, credit:0 });
         }
-        totals.get(number)[side] += amount;
+        accountTotals.get(number)[side] += amount;
       }
+      if (/^6/.test(debit)) class6Debit += amount;
+      if (/^6/.test(credit)) class6Credit += amount;
+      if (/^7/.test(debit)) class7Debit += amount;
+      if (/^7/.test(credit)) class7Credit += amount;
     }
-    const rows = [...totals.values()].map(x => ({...x, solde: x.debit-x.credit}))
+    const rows = [...accountTotals.values()].filter(x => /^[1-5]/.test(x.number))
+      .map(x => ({...x, solde:x.debit-x.credit}))
       .filter(x => Math.abs(x.solde) > 0.005)
-      .sort((x,y) => x.number.localeCompare(y.number, 'fr'));
+      .sort((x,y) => x.number.localeCompare(y.number,'fr'));
     const debitNet = rows.reduce((s,x) => s + Math.max(0,x.solde),0);
     const creditNet = rows.reduce((s,x) => s + Math.max(0,-x.solde),0);
+    const resultClass6 = class6Debit - class6Credit;
+    const resultClass7 = class7Credit - class7Debit;
+    const result = resultClass7 - resultClass6;
+    const journalRows = [...journalTotals.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr'));
+    const journalBalanced = journalRows.every(x => Math.abs(x.debit-x.credit) < 0.005);
+    const overallBalanced = Math.abs(debitNet-creditNet) < 0.005;
     $('exercisePreview').innerHTML =
-      '<h3>Prévisualisation des soldes – Exercice ' + esc(year) + '</h3>' +
+      '<h3>Contrôle comptable – Exercice ' + esc(year) + ' (' + esc(startDate) + ' au ' + esc(endDate) + ')</h3>' +
       '<p>Écritures validées : <b>' + periodEntriesForYear.length + '</b> · Brouillons en attente : <b>' + drafts.length + '</b></p>' +
+      '<h4>1. Contrôle des journaux – Débit / Crédit</h4>' +
+      '<div class="scroll"><table><thead><tr><th>Journal</th><th>Nombre d’écritures</th><th>Total débit (DA)</th><th>Total crédit (DA)</th><th>Écart</th><th>Contrôle</th></tr></thead><tbody>' +
+      journalRows.map(x=>'<tr><td>'+esc(x.label)+'</td><td>'+x.count+'</td><td>'+money(x.debit)+'</td><td>'+money(x.credit)+'</td><td>'+money(x.debit-x.credit)+'</td><td>'+(Math.abs(x.debit-x.credit)<0.005?'Équilibré':'ANOMALIE')+'</td></tr>').join('') +
+      '<tr><th>TOTAL</th><th>'+periodEntriesForYear.length+'</th><th>'+money(journalRows.reduce((s,x)=>s+x.debit,0))+'</th><th>'+money(journalRows.reduce((s,x)=>s+x.credit,0))+'</th><th>'+money(journalRows.reduce((s,x)=>s+x.debit-x.credit,0))+'</th><th>'+(journalBalanced?'Équilibré':'ANOMALIE')+'</th></tr></tbody></table></div>' +
+      '<h4>2. Calcul du résultat comptable (classes 6 et 7)</h4>' +
+      '<p>Charges nettes – classe 6 : <b>'+money(resultClass6)+' DA</b> (débit '+money(class6Debit)+' – crédit '+money(class6Credit)+')</p>' +
+      '<p>Produits nets – classe 7 : <b>'+money(resultClass7)+' DA</b> (crédit '+money(class7Credit)+' – débit '+money(class7Debit)+')</p>' +
+      '<p><b>Résultat de l’exercice : '+(result>=0?'Bénéfice':'Perte')+' de '+money(Math.abs(result))+' DA</b></p>' +
+      '<h4>3. Soldes des comptes de bilan (classes 1 à 5)</h4>' +
       '<div class="scroll"><table><thead><tr><th>Compte</th><th>Désignation</th><th>Total débit</th><th>Total crédit</th><th>Solde débiteur</th><th>Solde créditeur</th></tr></thead><tbody>' +
-      rows.map(x => '<tr><td>'+esc(x.number)+'</td><td>'+esc(x.label)+'</td><td>'+money(x.debit)+'</td><td>'+money(x.credit)+'</td><td>'+money(Math.max(0,x.solde))+'</td><td>'+money(Math.max(0,-x.solde))+'</td></tr>').join('') +
-      (rows.length ? '' : '<tr><td colspan="6">Aucun solde de bilan à reprendre.</td></tr>') +
+      rows.map(x=>'<tr><td>'+esc(x.number)+'</td><td>'+esc(x.label)+'</td><td>'+money(x.debit)+'</td><td>'+money(x.credit)+'</td><td>'+money(Math.max(0,x.solde))+'</td><td>'+money(Math.max(0,-x.solde))+'</td></tr>').join('') +
+      (rows.length?'':'<tr><td colspan="6">Aucun solde de bilan à reprendre.</td></tr>') +
       '</tbody><tfoot><tr><th colspan="4">Totaux des soldes nets</th><th>'+money(debitNet)+'</th><th>'+money(creditNet)+'</th></tr></tfoot></table></div>' +
-      '<p class="muted">Les comptes de classes 6 et 7 sont exclus de cette prévisualisation. Le compte de résultat (12) et les écritures de clôture doivent être traités selon la décision de l’organe compétent avant toute génération des à-nouveaux.</p>';
-    if (drafts.length) msg('exerciseMsg', 'Prévisualisation calculée, mais ' + drafts.length + ' brouillon(s) restent à traiter avant clôture.', 'danger');
-    else if (Math.abs(debitNet-creditNet) > 0.01) msg('exerciseMsg', 'Prévisualisation non équilibrée : écart de ' + money(debitNet-creditNet) + ' DA. Aucun à-nouveau ne peut être généré.', 'danger');
-    else msg('exerciseMsg', 'Prévisualisation équilibrée. Le traitement du compte 12 reste à confirmer avant validation de la clôture.', 'success');
+      '<p class="muted">Le résultat est calculé selon la différence entre les produits nets (classe 7) et les charges nettes (classe 6). Il ne correspond jamais à un écart Débit/Crédit. Vérifier que toutes les écritures d’inventaire et de régularisation sont saisies et validées avant clôture.</p>';
+    if (drafts.length) msg('exerciseMsg','Contrôle incomplet : '+drafts.length+' brouillon(s) restent à traiter avant clôture.','danger');
+    else if (anomalies.length) msg('exerciseMsg','Anomalies détectées : '+anomalies.length+' écriture(s) ou journal(aux) à vérifier.','danger');
+    else if (!journalBalanced || !overallBalanced) msg('exerciseMsg','Contrôle non conforme : vérifier l’équilibre des journaux et des soldes de bilan.','danger');
+    else msg('exerciseMsg','Journaux équilibrés. Résultat calculé : '+(result>=0?'bénéfice ':'perte ')+money(Math.abs(result))+' DA. Les écritures d’inventaire et de régularisation doivent être confirmées avant clôture.','success');
   };
 
   async function getOpenPeriod(date) {
