@@ -96,7 +96,7 @@ $('loginBtn').onclick = async () => {
     }
     journals = data || [];
     $('entryForm').elements.journal_id.innerHTML = '<option value="">Sélectionner le journal approprié</option>' + journals.map(j => `<option value="${esc(j.id)}">${esc(j.code)} – ${esc(j.libelle)}</option>`).join('');
-    $('journalRows').innerHTML = journals.map(j => `<tr><td>${esc(j.code)}</td><td>${esc(j.libelle)}</td><td>${esc(j.type_journal || '—')}</td><td>Actif</td></tr>`).join('') || '<tr><td colspan="4">Aucun journal actif.</td></tr>';
+
     msg('journalMsg', journals.length + ' journal(aux) actif(s). Chaque nouvelle écriture doit être affectée à l’un d’eux.', 'success');
   }
 
