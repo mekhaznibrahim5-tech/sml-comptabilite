@@ -350,11 +350,16 @@ $('loginBtn').onclick = async () => {
     const endDate = String(period.date_fin || year + '-12-31');
     const inPeriod = e => String(e.date_operation || '') >= startDate && String(e.date_operation || '') <= endDate;
     const periodEntriesForYear = entries.filter(e => e.statut === 'validee' && inPeriod(e));
+    const balanceEntriesToDate = entries.filter(e => e.statut === 'validee' && String(e.date_operation || '') <= endDate);
     const drafts = entries.filter(e => e.statut === 'brouillon' && inPeriod(e));
     const journalTotals = new Map();
     const accountTotals = new Map();
     let class6Debit = 0, class6Credit = 0, class7Debit = 0, class7Credit = 0;
     const anomalies = [];
+    for (const e of balanceEntriesToDate) {
+      const amount = Number(e.montant || 0);
+      const debit = String(e.compte_debit || ''), credit = String(e.compte_credit || '');
+    }
     for (const e of periodEntriesForYear) {
       const amount = Number(e.montant || 0);
       const debit = String(e.compte_debit || ''), credit = String(e.compte_credit || '');
