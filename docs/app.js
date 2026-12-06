@@ -574,6 +574,34 @@ $('loginBtn').onclick = async () => {
     return entries.filter(e => e.statut === 'validee' && String(e.date_operation).startsWith(year)).map(e => ({ Date:e.date_operation, Journal:journalLabel(e.journal_id), Piece:e.piece, Libelle:e.libelle, Debit:e.compte_debit, Credit:e.compte_credit, Montant:Number(e.montant) }));
   }
   $('exportJournalXlsx').onclick = () => downloadXlsx('Journal_SML', reportRows(), 'Journal');
+  function printTabularReport(title, columns, rows, year, landscape = true) {
+    const w = window.open('', '_blank');
+    if (!w) { msg('reportMsg', 'Autorisez les fenêtres contextuelles pour ouvrir l’aperçu avant impression.', 'danger'); return; }
+    const head = columns.map(c => '<th>' + esc(c.label) + '</th>').join('');
+    const body = rows.map(r => '<tr>' + columns.map(c => '<td class="' + (c.numeric ? 'num' : '') + '">' + esc(c.format ? c.format(r[c.key]) : (r[c.key] ?? '')) + '</td>').join('') + '</tr>').join('');
+    w.document.open();
+    w.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>body{font:11px Arial,sans-serif;color:#111;margin:14mm}h1,h2{text-align:center;margin:0 0 8px}h1{font-size:16px}h2{font-size:14px}table{border-collapse:collapse;width:100%;margin-top:14px}th,td{border:1px solid #444;padding:5px;vertical-align:top}th{background:#eee}.num{text-align:right;white-space:nowrap}tr{page-break-inside:avoid}@page{size:A4 ' + (landscape ? 'landscape' : 'portrait') + ';margin:10mm}.toolbar{text-align:center;margin-bottom:14px}@media print{.toolbar{display:none}}</style></head><body><div class="toolbar"><button onclick="window.print()">Imprimer</button> <button onclick="window.close()">Fermer</button></div><h1>ACADÉMIE SPORTIVE MADINET LAKHDARIA (SML)</h1><h2>' + esc(title) + ' – Exercice ' + esc(year) + '</h2><table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></body></html>');
+    w.document.close(); w.focus();
+  }
+  $('printJournalReport').onclick = () => {
+    const rows = reportRows();
+    printTabularReport('JOURNAL COMPTABLE', [
+      {key:'Date',label:'Date'}, {key:'Journal',label:'Journal'}, {key:'Piece',label:'Pièce'},
+      {key:'Libelle',label:'Libellé'}, {key:'Debit',label:'Débit'}, {key:'Credit',label:'Crédit'},
+      {key:'Montant',label:'Montant (DA)',numeric:true,format:money}
+    ], rows, $('reportYear').value, true);
+  };
+  $('printBalanceReport').onclick = () => {
+    const {rows,sum} = balanceRows($('reportYear').value);
+    const data = [...rows, {Compte:'TOTAL',Intitule:'',Total_Debit:sum.debit,Total_Credit:sum.credit,Solde_Debiteur:sum.sd,Solde_Crediteur:sum.sc}];
+    printTabularReport('BALANCE GÉNÉRALE', [
+      {key:'Compte',label:'N° compte'}, {key:'Intitule',label:'Intitulé'},
+      {key:'Total_Debit',label:'Total débit',numeric:true,format:money},
+      {key:'Total_Credit',label:'Total crédit',numeric:true,format:money},
+      {key:'Solde_Debiteur',label:'Solde débiteur',numeric:true,format:money},
+      {key:'Solde_Crediteur',label:'Solde créditeur',numeric:true,format:money}
+    ], data, $('reportYear').value, true);
+  };
   function periodEntries(year) { return entries.filter(e => e.statut === 'validee' && String(e.date_operation || '').startsWith(String(year))); }
   function balanceRows(year) {
   const totals = new Map(
@@ -765,7 +793,17 @@ $('loginBtn').onclick = async () => {
     // Impression lancée par le bouton via le processus principal Electron.
 
   };
-  $('printBalance').onclick = () => { renderBalance($('balanceYear').value); window.print(); };
+  $('printBalance').onclick = () => {
+    const year = $('balanceYear').value, {rows,sum} = balanceRows(year);
+    const data = [...rows, {Compte:'TOTAL',Intitule:'',Total_Debit:sum.debit,Total_Credit:sum.credit,Solde_Debiteur:sum.sd,Solde_Crediteur:sum.sc}];
+    printTabularReport('BALANCE GÉNÉRALE', [
+      {key:'Compte',label:'N° compte'}, {key:'Intitule',label:'Intitulé'},
+      {key:'Total_Debit',label:'Total débit',numeric:true,format:money},
+      {key:'Total_Credit',label:'Total crédit',numeric:true,format:money},
+      {key:'Solde_Debiteur',label:'Solde débiteur',numeric:true,format:money},
+      {key:'Solde_Crediteur',label:'Solde créditeur',numeric:true,format:money}
+    ], data, year, true);
+  };
 
   $('showBilanActif').onclick = renderBilanActif;
   $('exportBilanActifXlsx').onclick = () => {
