@@ -406,9 +406,6 @@ $('loginBtn').onclick = async () => {
     const ecartMethodes = result - resultBilan;
     const bilanReconciled = Math.round((Math.abs(ecartMethodes) + Number.EPSILON) * 100) / 100 === 0;
 
-    exerciseCheck = { periodId:period.id, year, ok: !drafts.length && !anomalies.length && journalBalanced && overallBalanced && bilanReconciled, result };
-    $('closeExercise').disabled = period.cloturee || !exerciseCheck.ok;
-    $('reopenExercise').disabled = !period.cloturee;
 
     const journalRows = [...journalTotals.values()].sort((a,b)=>a.label.localeCompare(b.label,'fr'));
     const journalBalanced = journalRows.every(x => Math.abs(x.debit-x.credit) < 0.005);
@@ -417,6 +414,9 @@ $('loginBtn').onclick = async () => {
     const totalDebitMovements = [...accountTotals.values()].reduce((s,x) => s + x.debit, 0);
     const totalCreditMovements = [...accountTotals.values()].reduce((s,x) => s + x.credit, 0);
     const overallBalanced = Math.abs(totalDebitMovements-totalCreditMovements) < 0.005;
+    exerciseCheck = { periodId:period.id, year, ok: !drafts.length && !anomalies.length && journalBalanced && overallBalanced && bilanReconciled, result };
+    $('closeExercise').disabled = period.cloturee || !exerciseCheck.ok;
+    $('reopenExercise').disabled = !period.cloturee;
     $('exercisePreview').innerHTML =
       '<h3>Contrôle comptable – Exercice ' + esc(year) + ' (' + esc(startDate) + ' au ' + esc(endDate) + ')</h3>' +
       '<p>Écritures validées : <b>' + periodEntriesForYear.length + '</b> · Brouillons en attente : <b>' + drafts.length + '</b></p>' +
