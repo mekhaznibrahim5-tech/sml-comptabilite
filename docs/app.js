@@ -104,6 +104,69 @@ $('loginBtn').onclick = async () => {
     return journal ? journal.code + ' – ' + journal.libelle : 'À affecter';
   }
 
+  function suggestJournal(entry) {
+    const debit = String(entry.compte_debit || '');
+    const credit = String(entry.compte_credit || '');
+    const accountsText = debit + ' ' + credit;
+    const label = String(entry.libelle || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const has = (re) => re.test(label);
+    const findCode = code => journals.find(j => j.code === code)?.id || null;
+
+    // Une mention explicite de cotisation prime sur le mode d'encaissement.
+    if (has(/cotisation|adhesion|adherent|inscription|licence/)) return findCode('COT');
+    if (/421|42[0-9]/.test(accountsText) || has(/salaire|paie|remuneration|entraineur|coach/)) return findCode('PAIE');
+    if ((/^6/.test(debit) || /^6/.test(credit)) && (/^401/.test(debit) || /^401/.test(credit) || has(/achat|facture fournisseur|fourniture|equipement/))) return findCode('ACH');
+    if (/^512/.test(debit) || /^512/.test(credit) || has(/virement bancaire|cheque|banque/)) return findCode('BQ');
+    if (/^530/.test(debit) || /^530/.test(credit) || has(/caisse|espece|esp[eè]ces/)) return findCode('CAI');
+    if ((/^6/.test(debit) || /^6/.test(credit)) && has(/achat|depense|fourniture|materiel/)) return findCode('ACH');
+    return findCode('ATT');
+  }
+
+  function renderLegacyAssignments() {
+    const target = $('legacyAssignmentRows');
+    if (!target) return;
+    const pending = entries.filter(e => {
+      const j = journals.find(x => String(x.id) === String(e.journal_id));
+      return !j || j.code === 'ATT';
+    });
+    if (!pending.length) {
+      target.innerHTML = '<tr><td colspan="8">Aucune ancienne écriture à affecter.</td></tr>';
+      msg('legacyAssignmentMsg', 'Toutes les écritures anciennes sont affectées.', 'success');
+      return;
+    }
+    target.innerHTML = pending.map(e => {
+      const suggested = suggestJournal(e);
+      const options = journals.map(j => '<option value="' + esc(j.id) + '"' + (String(j.id) === String(suggested) ? ' selected' : '') + '>' + esc(j.code + ' – ' + j.libelle) + '</option>').join('');
+      const confidence = suggested && String(suggested) !== String(journals.find(j => j.code === 'ATT')?.id) ? 'Proposition à vérifier' : 'À analyser manuellement';
+      return '<tr><td><input type="checkbox" class="legacy-check" data-id="' + esc(e.id) + '"' + (confidence === 'Proposition à vérifier' ? ' checked' : '') + '></td><td>' + esc(e.date_operation || '') + '</td><td>' + esc(e.piece || '') + '</td><td>' + esc(e.libelle || '') + '</td><td>' + esc(e.compte_debit || '') + '</td><td>' + esc(e.compte_credit || '') + '</td><td><select class="legacy-journal" data-id="' + esc(e.id) + '">' + options + '</select><small class="muted">' + confidence + '</small></td><td>' + money(e.montant) + '</td></tr>';
+    }).join('');
+    msg('legacyAssignmentMsg', pending.length + ' ancienne(s) écriture(s) à examiner. Les propositions doivent être vérifiées avant confirmation.', '');
+  }
+
+  $('confirmLegacyAssignments').onclick = async () => {
+    const selected = [...document.querySelectorAll('.legacy-check:checked')];
+    if (!selected.length) { msg('legacyAssignmentMsg', 'Cochez au moins une écriture après vérification de son journal.', 'danger'); return; }
+    if (!confirm('Confirmer l’affectation au journal sélectionné pour ' + selected.length + ' écriture(s) ? Les montants, comptes, dates et libellés ne seront pas modifiés.')) return;
+    const button = $('confirmLegacyAssignments');
+    button.disabled = true;
+    let done = 0, failed = [];
+    try {
+      for (const checkbox of selected) {
+        const id = checkbox.dataset.id;
+        const select = document.querySelector('.legacy-journal[data-id="' + CSS.escape(id) + '"]');
+        const journalId = select?.value;
+        if (!journalId || !journals.some(j => String(j.id) === String(journalId))) { failed.push(id); continue; }
+        const { data, error } = await sb.from('journal').update({ journal_id: journalId }).eq('id', id).select('id').maybeSingle();
+        if (error || !data) failed.push(id); else done++;
+      }
+      await loadEntries();
+      renderLegacyAssignments();
+      msg('legacyAssignmentMsg', done + ' écriture(s) affectée(s).' + (failed.length ? ' ' + failed.length + ' échec(s) : vérifiez les droits Supabase et réessayez.' : ' Affectation enregistrée.'), failed.length ? 'danger' : 'success');
+    } finally {
+      button.disabled = false;
+    }
+  };
+
   $('journalForm').onsubmit = async ev => {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
@@ -174,6 +237,7 @@ $('loginBtn').onclick = async () => {
     const { data, error } = await sb.from('journal').select('id,date_operation,piece,libelle,compte_debit,compte_credit,montant,observation,origine,statut,created_by,validated_by,validated_at,journal_id').order('date_operation', { ascending: false }).limit(5000);
     if (error) { msg('entryMsg', 'Chargement du journal : ' + error.message, 'danger'); entries = []; return; }
     entries = data || [];
+    renderLegacyAssignments();
     $('entries').innerHTML = entries.map(e => `<tr><td>${esc(e.date_operation)}</td><td>${esc(journalLabel(e.journal_id))}</td><td>${esc(e.piece)}</td><td>${esc(e.libelle)}</td><td>${esc(e.compte_debit)}</td><td>${esc(e.compte_credit)}</td><td>${money(e.montant)}</td><td>${esc(e.statut)}</td><td>${e.statut === 'brouillon' ? `<button type="button" class="secondary" data-edit="${esc(e.id)}">Modifier</button> <button type="button" class="secondary" data-valid="${esc(e.id)}">Valider</button> <button type="button" class="danger" data-delete="${esc(e.id)}">Supprimer</button>` : '<span class="muted">Écriture validée – non modifiable ni supprimable</span>'}</td></tr>`).join('');
     document.querySelectorAll('[data-valid]').forEach(b => b.onclick = () => validateEntry(b.dataset.valid));
     document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editEntry(b.dataset.edit));
