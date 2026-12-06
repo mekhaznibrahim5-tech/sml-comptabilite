@@ -71,6 +71,7 @@ $('loginBtn').onclick = async () => {
     await Promise.all([loadEntries(), loadStock()]);
     $('entryForm').elements.date_ecriture.value = today;
     $('moveForm').elements.date_mouvement.value = today;
+    await updatePieceCounter();
     fillYears(); updateDashboard();
   }
 
@@ -98,6 +99,40 @@ $('loginBtn').onclick = async () => {
     $('journalRows').innerHTML = journals.map(j => `<tr><td>${esc(j.code)}</td><td>${esc(j.libelle)}</td><td>${esc(j.type_journal || '—')}</td><td>Actif</td></tr>`).join('') || '<tr><td colspan="4">Aucun journal actif.</td></tr>';
     msg('journalMsg', journals.length + ' journal(aux) actif(s). Chaque nouvelle écriture doit être affectée à l’un d’eux.', 'success');
   }
+
+  async function updatePieceCounter() {
+    const form = $('entryForm');
+    if (!form || editingEntryId) return;
+    const journalId = String(form.elements.journal_id.value || '');
+    const date = String(form.elements.date_ecriture.value || '');
+    const field = form.elements.numero_piece;
+    if (!journalId || !date) { field.value = ''; return; }
+    const journal = journals.find(j => String(j.id) === journalId);
+    if (!journal) { field.value = ''; return; }
+    const year = date.slice(0, 4);
+    const prefix = journal.code + '-' + year + '-';
+    field.value = 'Calcul…';
+    const { data, error } = await sb.from('journal')
+      .select('piece')
+      .eq('journal_id', journalId)
+      .gte('date_operation', year + '-01-01')
+      .lte('date_operation', year + '-12-31')
+      .like('piece', prefix + '%')
+      .order('piece', { ascending: false })
+      .limit(1);
+    if (error) {
+      field.value = '';
+      msg('entryMsg', 'Génération du numéro de pièce impossible : ' + error.message, 'danger');
+      return;
+    }
+    const last = data?.[0]?.piece || '';
+    const match = String(last).match(/-(\\d+)$/);
+    const next = match ? Number(match[1]) + 1 : 1;
+    field.value = prefix + String(next).padStart(4, '0');
+  }
+
+  $('entryForm').elements.journal_id.addEventListener('change', updatePieceCounter);
+  $('entryForm').elements.date_ecriture.addEventListener('change', updatePieceCounter);
 
   function journalLabel(id) {
     const journal = journals.find(j => String(j.id) === String(id));
@@ -306,7 +341,7 @@ $('loginBtn').onclick = async () => {
       ev.target.reset(); ev.target.elements.date_ecriture.value = today;
       msg('entryMsg', 'Écriture enregistrée en brouillon dans le journal.', 'success');
     }
-    await loadEntries(); fillYears(); updateDashboard();
+    await loadEntries(); await updatePieceCounter(); fillYears(); updateDashboard();
   };
 
   function editEntry(id) {
@@ -336,7 +371,9 @@ $('loginBtn').onclick = async () => {
     $('entryForm').reset();
     $('entryForm').elements.date_ecriture.value = today;
     $('entrySubmitBtn').textContent = 'Enregistrer en brouillon';
+    updatePieceCounter();
     $('cancelEditBtn').hidden = true;
+    updatePieceCounter();
     msg('entryMsg', 'Modification annulée. Le brouillon initial est conservé.', '');
   };
 
