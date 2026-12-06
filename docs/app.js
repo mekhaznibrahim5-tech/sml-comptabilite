@@ -59,7 +59,7 @@ $('loginBtn').onclick = async () => {
 
   document.querySelectorAll('[data-tab]').forEach(btn => btn.onclick = () => {
     document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('active', x === btn));
-    ['dashboard','journal','plancomptable','grandlivre','balance','stock','reports'].forEach(tab => $('tab-' + tab).classList.toggle('hidden', tab !== btn.dataset.tab));
+    ['dashboard','exercise','journal','plancomptable','grandlivre','balance','stock','reports'].forEach(tab => $('tab-' + tab).classList.toggle('hidden', tab !== btn.dataset.tab));
   });
 
   // Bouton Retour disponible depuis tous les modules : retour au tableau de bord.
@@ -159,16 +159,18 @@ $('loginBtn').onclick = async () => {
 
   function renderLegacyAssignments() {
     const target = $('legacyAssignmentRows');
-    if (!target) return;
+    const panel = $('legacyAssignmentPanel');
+    if (!target || !panel) return;
     const pending = entries.filter(e => {
       const j = journals.find(x => String(x.id) === String(e.journal_id));
       return !j || j.code === 'ATT';
     });
     if (!pending.length) {
-      target.innerHTML = '<tr><td colspan="8">Aucune ancienne écriture à affecter.</td></tr>';
-      msg('legacyAssignmentMsg', 'Toutes les écritures anciennes sont affectées.', 'success');
+      panel.hidden = true;
+      target.innerHTML = '';
       return;
     }
+    panel.hidden = false;
     target.innerHTML = pending.map(e => {
       const suggested = suggestJournal(e);
       const options = journals.map(j => '<option value="' + esc(j.id) + '"' + (String(j.id) === String(suggested) ? ' selected' : '') + '>' + esc(j.code + ' – ' + j.libelle) + '</option>').join('');
@@ -319,12 +321,12 @@ $('loginBtn').onclick = async () => {
     periods = data || [];
     const select = $('exercisePeriod');
     if (select) {
-      select.innerHTML = '<option value="">Choisir une période</option>' +
+      select.innerHTML = '<option value="">' + (periods.length ? 'Choisir une période' : 'Aucune période comptable créée') + '</option>' +
         periods.map(p => '<option value="' + esc(p.id) + '">' +
           esc(p.exercice) + ' (' + esc(p.date_debut) + ' au ' + esc(p.date_fin) + ')' +
           (p.cloturee ? ' – clôturée' : ' – ouverte') + '</option>').join('');
     }
-    msg('exerciseMsg', periods.length + ' période(s) comptable(s) trouvée(s).', 'success');
+    msg('exerciseMsg', periods.length ? periods.length + ' période(s) comptable(s) trouvée(s).' : 'Aucune période dans la table periodes. Il faut créer la période comptable avant de pouvoir clôturer ou rouvrir un exercice.', periods.length ? 'success' : 'danger');
   }
 
   $('previewExercise').onclick = async () => {
