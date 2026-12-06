@@ -126,7 +126,7 @@ $('loginBtn').onclick = async () => {
       return;
     }
     const last = data?.[0]?.piece || '';
-    const match = String(last).match(/-(\\d+)$/);
+    const match = String(last).match(/-(\d+)$/);
     const next = match ? Number(match[1]) + 1 : 1;
     field.value = prefix + String(next).padStart(4, '0');
   }
