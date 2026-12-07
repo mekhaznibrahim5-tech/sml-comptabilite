@@ -497,8 +497,7 @@ $('loginBtn').onclick = async () => {
       '<div class="scroll"><table><thead><tr><th>Journal</th><th>Nombre d’écritures</th><th>Total débit (DA)</th><th>Total crédit (DA)</th><th>Écart</th><th>Contrôle</th></tr></thead><tbody>' +
       journalRows.map(x=>'<tr><td>'+esc(x.label)+'</td><td>'+x.count+'</td><td>'+money(x.debit)+'</td><td>'+money(x.credit)+'</td><td>'+money(x.debit-x.credit)+'</td><td>'+(Math.abs(x.debit-x.credit)<0.005?'Équilibré':'ANOMALIE')+'</td></tr>').join('') +
       '<tr><th>TOTAL</th><th>'+periodEntriesForYear.length+'</th><th>'+money(journalRows.reduce((s,x)=>s+x.debit,0))+'</th><th>'+money(journalRows.reduce((s,x)=>s+x.credit,0))+'</th><th>'+money(journalRows.reduce((s,x)=>s+x.debit-x.credit,0))+'</th><th>'+(journalBalanced?'Équilibré':'ANOMALIE')+'</th></tr></tbody></table></div>' +
-      '<h4>2. Calcul du résultat comptable (classes 6 et 7)</h4>' +
-      '<p>Charges nettes – classe 6 : <b>'+money(resultClass6)+' DA</b> (débit '+money(class6Debit)+' – crédit '+money(class6Credit)+')</p>' +
+      '<h4>2. Calcul du résultat comptable (classes 6 et 7)</h4>' +      '<p>Charges nettes – classe 6 : <b>'+money(resultClass6)+' DA</b> (débit '+money(class6Debit)+' – crédit '+money(class6Credit)+')</p>' +
       '<p>Produits nets – classe 7 : <b>'+money(resultClass7)+' DA</b> (crédit '+money(class7Credit)+' – débit '+money(class7Debit)+')</p>' +
       '<p><b>Résultat de l’exercice – méthode du compte de résultat : '+(result>=0?'Bénéfice':'Perte')+' de '+money(Math.abs(result))+' DA</b></p>' +
       '<h4>3. Vérification du résultat – Méthode du bilan</h4>' +
@@ -628,7 +627,7 @@ $('loginBtn').onclick = async () => {
   async function validateEntry(id) {
     const { error } = await sb.from('journal').update({ statut: 'validee', validated_by: session.user.id, validated_at: new Date().toISOString() }).eq('id', id).eq('statut', 'brouillon');
     if (error) { msg('entryMsg', 'Validation impossible : ' + error.message, 'danger'); return; }
-    msg('entryMsg', 'Écriture validée.', 'success'); await loadEntries(); fillYears(); updateDashboard();
+    msg('entryMsg', 'Écriture validée.', 'success'); await loadEntries(); await updatePieceCounter(); fillYears(); updateDashboard();
   }
 
   async function loadStock() {
@@ -997,8 +996,7 @@ $('loginBtn').onclick = async () => {
     const circulant = accountRowsByClass(year,['4','5'],'debit',false).map(r=>({
       Compte:r.Compte,Désignation:r.Désignation,Solde_DA:r.Montant_DA
     })).sort((a,b)=>{
-      const pa=actifOrder.indexOf(String(a.Compte).slice(0,3));
-      const pb=actifOrder.indexOf(String(b.Compte).slice(0,3));
+      const pa=actifOrder.indexOf(String(a.Compte).slice(0,3));      const pb=actifOrder.indexOf(String(b.Compte).slice(0,3));
       return (pa<0?actifOrder.length:pa)-(pb<0?actifOrder.length:pb)
         || String(a.Compte).localeCompare(String(b.Compte),undefined,{numeric:true});
     });
