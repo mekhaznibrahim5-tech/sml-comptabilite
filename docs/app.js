@@ -101,6 +101,7 @@ $('loginBtn').onclick = async () => {
     msg('journalMsg', journals.length + ' journal(aux) actif(s). Chaque nouvelle écriture doit être affectée à l’un d’eux.', 'success');
   }
 
+  let pieceCounterRequest = 0;
   async function updatePieceCounter() {
     const form = $('entryForm');
     if (!form || editingEntryId) return;
@@ -110,26 +111,29 @@ $('loginBtn').onclick = async () => {
     if (!journalId || !date) { field.value = ''; return; }
     const journal = journals.find(j => String(j.id) === journalId);
     if (!journal) { field.value = ''; return; }
+    const requestId = ++pieceCounterRequest;
     const year = date.slice(0, 4);
     const prefix = journal.code + '-' + year + '-';
     field.value = 'Calcul…';
+    // Lire toutes les pièces du journal/exercice, y compris les anciens formats
+    // (001, 002) et les pièces déjà préfixées (COT-2026-0001).
     const { data, error } = await sb.from('journal')
       .select('piece')
       .eq('journal_id', journalId)
       .gte('date_operation', year + '-01-01')
       .lte('date_operation', year + '-12-31')
-      .like('piece', prefix + '%')
-      .order('piece', { ascending: false })
-      .limit(1);
+      .range(0, 9999);
+    if (requestId !== pieceCounterRequest) return;
     if (error) {
       field.value = '';
       msg('entryMsg', 'Génération du numéro de pièce impossible : ' + error.message, 'danger');
       return;
     }
-    const last = data?.[0]?.piece || '';
-    const match = String(last).match(/-(\d+)$/);
-    const next = match ? Number(match[1]) + 1 : 1;
-    field.value = prefix + String(next).padStart(4, '0');
+    const maxNumber = (data || []).reduce((max, row) => {
+      const match = String(row.piece || '').match(/(\d+)$/);
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+    field.value = prefix + String(maxNumber + 1).padStart(4, '0');
   }
 
   $('entryForm').elements.journal_id.addEventListener('change', updatePieceCounter);
@@ -585,7 +589,12 @@ $('loginBtn').onclick = async () => {
       const insertRow = { ...row, origine: 'manuelle', statut: 'brouillon', created_by: session.user.id };
       const { error } = await sb.from('journal').insert(insertRow);
       if (error) { msg('entryMsg', 'Enregistrement impossible : ' + error.message, 'danger'); return; }
-      ev.target.reset(); ev.target.elements.date_ecriture.value = today;
+      // Conserver le journal et la date pour que le compteur propose immédiatement la pièce suivante.
+      const savedJournalId = String(f.get('journal_id') || '');
+      const savedDate = String(f.get('date_ecriture') || today);
+      ev.target.reset();
+      ev.target.elements.date_ecriture.value = savedDate;
+      ev.target.elements.journal_id.value = savedJournalId;
       msg('entryMsg', 'Écriture enregistrée en brouillon dans le journal.', 'success');
     }
     await loadEntries(); await updatePieceCounter(); fillYears(); updateDashboard();
